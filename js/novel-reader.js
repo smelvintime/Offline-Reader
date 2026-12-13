@@ -2790,10 +2790,15 @@
       immersiveRaf = 0;
       if (!immersive || !state.open) return;
       const r = dom.root.getBoundingClientRect();
-      immersiveAtEdge = immersiveY <= r.top + IMMERSIVE_TOP_PX
-                     || immersiveY >= r.bottom - IMMERSIVE_BOTTOM_PX;
-      if (immersiveAtEdge && chromeHidden()) toggleChrome(false);
-      else armImmersive();
+      // Hovering never brings the chrome back; a click does. Otherwise the
+      // footer and the auto-scroll bar pop up over the chapter-end < | ◆ | >
+      // the moment the mouse heads for it. Once the chrome is up, a pointer
+      // resting in either band still keeps it there while aiming at a button.
+      // The band is tracked even while hidden, so a click in it that brings
+      // the chrome up keeps it up without the mouse having to move again.
+      immersiveAtEdge =
+        (immersiveY <= r.top + IMMERSIVE_TOP_PX || immersiveY >= r.bottom - IMMERSIVE_BOTTOM_PX);
+      armImmersive();
     });
   }
 

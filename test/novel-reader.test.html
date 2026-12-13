@@ -1010,25 +1010,29 @@ const T = {
     ok(hidden() === true, 'the chrome hides itself once the pointer has been still');
 
     await this.movePointer(10);
-    ok(hidden() === false, 'a mouse in the top band brings it back');
+    ok(hidden() === true, 'hovering the top band does not bring it back');
+    await this.movePointer(window.innerHeight - 20);
+    ok(hidden() === true, 'nor does hovering the bottom band, where the chapter-end nav and auto-scroll bar meet');
 
+    // Only a click (here the h key, same toggle) brings it back.
+    this.press('h');
+    ok(hidden() === false, 'a click or key brings it back');
     await wait(IDLE);
-    ok(hidden() === false, 'it stays up while the pointer rests in the band');
+    ok(hidden() === false, 'it stays up while the pointer rests in a band');
 
     await this.movePointer(Math.round(window.innerHeight / 2));
     await wait(IDLE);
     ok(hidden() === true, 'it leaves again once the pointer moves off the band');
 
     await this.movePointer(window.innerHeight - 20, 'touch');
-    ok(hidden() === true, 'a finger in the band reveals nothing — touch keeps the tap toggle');
-
-    await this.movePointer(window.innerHeight - 20);
-    ok(hidden() === false, 'a mouse in the bottom band — where the voice transport sits — reveals it');
+    ok(hidden() === true, 'a finger in the band reveals nothing either; touch keeps the tap toggle');
 
     // A manual toggle still wins, and the countdown picks up from it. The
     // pointer goes back over the prose first: resting in a band is itself a
     // claim on the chrome, and this is about the toggle, not the claim.
     await this.movePointer(Math.round(window.innerHeight / 2));
+    this.press('h');
+    ok(hidden() === false, '`h` brings it up');
     this.press('h');
     ok(hidden() === true, '`h` still hides the chrome outright');
     this.press('h');

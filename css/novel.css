@@ -1369,3 +1369,10 @@ body #novel-screen:not([data-sheet-owner='reader']) > .nv-sheet {
 @media (prefers-reduced-motion: reduce) {
   .nv-as-bar { transition: none; }
 }
+
+/* With the auto-scroll bar open, the scroll modes get room under the last
+   line so the chapter-end < | ◆ | > can be scrolled clear of the bar (and of
+   the footer under it), on a phone as much as on a desktop. */
+#novel-screen.nv-as-open:not([data-mode='paged']) .nv-stage {
+  padding-bottom: calc(var(--nv-pad-bottom) + 4.75rem);
+}

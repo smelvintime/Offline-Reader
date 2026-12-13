@@ -301,11 +301,15 @@
       'The ferry came in late that evening, riding low on a grey tide, and only three of us stepped onto the quay. A lamp hung from an iron arm above the ticket hut, swaying a little, though I could feel no wind.',
       'Mara was the last off. She stood a moment with her bag against her chest and looked up at the lamp as if it had spoken to her. Then she laughed, short and embarrassed, and asked me which way to the inn.',
       'I pointed along the wall. The cobbles shone wet, and somewhere behind the warehouses a bell rang the hour twice, as it always did when it had forgotten itself.',
+      'We walked in silence. The fishing boats were drawn up in a row along the slipway, their names painted in white on blue: Patience, Good Hope, Little Wren. Nets hung drying from a rail, stiff with salt, and a cat watched us from the top of a barrel without bothering to move.',
+      'At the corner Mara stopped again. "Do you hear that?" she asked. I listened, and heard only the water working at the stones, patient and endless, the way it had worked at them for a thousand years before either of us arrived.',
     ] },
     { h: null, p: [
       'The inn kept its fire burning all year, and its keeper kept a ledger no one else was allowed to read. He wrote our names in it without looking up, then slid two keys across the counter with a nod that meant supper was over.',
       'Upstairs, the room smelled of cedar and old rain. Mara set her bag on the bed, opened the shutters, and leaned out into the dark. Far down the harbour, a single light answered the lamp on the quay.',
       '"Someone is waiting for us," she said. I did not argue. In my experience, the people who wait at the end of a long road are rarely the ones who sent for you, but they are almost always the ones who know why.',
+      'We ate bread and cold mutton by the window while the fire below settled into a low red glow. Neither of us mentioned the lamp again, but every so often Mara glanced toward the harbour, and every time she did, the far light was still there.',
+      'Near midnight it went out. A moment later, so did ours, though no hand had touched it, and the only sound left in the room was the slow tick of the rain beginning again against the glass.',
     ] },
   ];
 

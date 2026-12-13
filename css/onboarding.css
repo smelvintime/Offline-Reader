@@ -506,3 +506,14 @@
   .ob-stage { display: none; }
   .ob-root .ob-pages { opacity: 1; }
 }
+
+/* The sample fills whatever height the page has left, on any screen. */
+.ob-main.ob-main-type { flex: 1 1 0; min-height: 0; }
+.ob-main-type .ob-sample {
+  flex: 1 1 auto;
+  min-height: 12rem;
+  display: flex;
+  flex-direction: column;
+}
+.ob-main-type .ob-strip { flex: 1 1 auto; height: auto; min-height: 0; }
+.ob-main-type .ob-dots { flex: 0 0 auto; }

@@ -18,6 +18,7 @@ const DESKTOP = { label: 'desktop', width: 1440, height: 900 };
 const definitions = {
   platform:       { name: 'platform' },
   settings:       { name: 'settings' },
+  onboarding:     { name: 'onboarding' },
   catalogue:      { name: 'catalogue', path: '/index.html', layout: true, viewports: [MOBILE, DESKTOP] },
   'image-zoom':   { name: 'image-zoom' },
   'image-reader': { name: 'image-reader', layout: true, viewports: [MOBILE, DESKTOP] },
@@ -143,7 +144,7 @@ try {
   const requested = process.argv.slice(2);
   const suiteNames = requested.length
     ? requested
-    : ['platform', 'settings', 'catalogue', 'image-zoom', 'image-reader', 'novel-reader', 'novel-voice', 'voice-worker', 'importer'];
+    : ['platform', 'settings', 'onboarding', 'catalogue', 'image-zoom', 'image-reader', 'novel-reader', 'novel-voice', 'voice-worker', 'importer'];
   for (const suiteName of suiteNames) {
     const definition = definitions[suiteName];
     if (!definition) throw Error(`Unknown browser suite: ${suiteName}`);

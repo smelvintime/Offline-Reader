@@ -1,0 +1,511 @@
+// Offline Reader — first-run setup, as a book. Owns window.Onboarding.
+//
+// Replaces the first-run focus sheet in settings.js (which stays in that file,
+// unshown, as a fallback when this module is absent). The user "opens" a book:
+// a closed book rises, its cover swings open, and the right-hand page zooms to
+// fill the viewport. Each step is a full-screen page; steps turn like pages.
+//
+//   Onboarding.open()    start the setup (also what Settings > Run setup again calls)
+//   Onboarding.isDone()  true once `app.onboarded` is set, or an older install
+//                        already has an `app.focus`
+//   Onboarding.maybeOffer()  open() unless done; settings.js's first-run hook
+//
+// Prefs written: app.focus, app.theme, reader.pageAnimation, app.onboarded.
+// Load order: after settings.js (it reads window.AppSettings at call time),
+// before catalogue.js. Everything is built with createElement and textContent;
+// the only markup strings are the static SVG constants below.
+(function () {
+  'use strict';
+
+  const FOCUS_VALUES = ['books', 'comics', 'both'];
+  const TURN_MS = 450;
+  const OPEN_MS = 1250;
+  const CLOSE_MS = 850;
+  const STEPS = 5;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const DIAMOND = '<path d="M12 2 L22 12 L12 22 L2 12 Z"/>';
+  const ORNAMENT = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + DIAMOND + '</svg>';
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function svgFrom(markup, cls) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = markup; // static constants only
+    const s = wrap.firstChild;
+    if (cls) s.setAttribute('class', cls);
+    return s;
+  }
+
+  function prefGet(key, fallback) {
+    try { if (window.Store && window.Store.prefs) return window.Store.prefs.get(key, fallback); }
+    catch (e) { /* prefs down: defaults carry it */ }
+    return fallback;
+  }
+  function prefSet(key, value) {
+    try { if (window.Store && window.Store.prefs) window.Store.prefs.set(key, value); }
+    catch (e) { /* not worth throwing over */ }
+  }
+
+  function reducedMotion() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    catch (e) { return false; }
+  }
+  function animateTurns() {
+    return !reducedMotion() && prefGet('reader.pageAnimation', true) !== false;
+  }
+
+  function isDone() {
+    if (prefGet('app.onboarded', false) === true) return true;
+    // Older installs chose a focus in the sheet this replaces.
+    return FOCUS_VALUES.indexOf(prefGet('app.focus', null)) !== -1;
+  }
+
+  // Books and Web novels are the prose side; Comics the image side.
+  function focusFor(sel) {
+    const comics = sel.comics;
+    const prose = sel.books || sel.web;
+    if (comics && !prose) return 'comics';
+    if (prose && !comics) return 'books';
+    return 'both';
+  }
+
+  function selFromFocus(v) {
+    if (v === 'comics') return { books: false, comics: true, web: false };
+    if (v === 'books') return { books: true, comics: false, web: true };
+    if (v === 'both') return { books: true, comics: true, web: true };
+    return { books: false, comics: false, web: false };
+  }
+
+  // ── State ─────────────────────────────────────────────────────────────────
+
+  let ui = null;           // { root, pages, stage, page }
+  let step = 0;
+  let busy = false;
+  let touched = false;     // did the reader answer the focus question this run
+  let sel = { books: false, comics: false, web: false };
+  let inerted = [];
+  let lastFocus = null;
+  let offered = false;
+
+  // ── Pages ─────────────────────────────────────────────────────────────────
+
+  function head(title) {
+    const h = el('h1', 'ob-h', title);
+    h.tabIndex = -1;
+    return h;
+  }
+  function ornament() {
+    const d = el('div', 'ob-orn');
+    d.setAttribute('aria-hidden', 'true');
+    d.appendChild(svgFrom(ORNAMENT));
+    return d;
+  }
+
+  function stepDots(n) {
+    const wrap = el('div', 'ob-steps');
+    wrap.setAttribute('role', 'img');
+    wrap.setAttribute('aria-label', 'Step ' + (n + 1) + ' of ' + STEPS);
+    for (let i = 0; i < STEPS; i++) {
+      const s = svgFrom('<svg viewBox="0 0 24 24" fill="currentColor">' + DIAMOND + '</svg>');
+      if (i === n) s.setAttribute('class', 'ob-on');
+      else s.style.opacity = i < n ? '0.7' : '0.3';
+      wrap.appendChild(s);
+    }
+    return wrap;
+  }
+
+  function choiceBtn(title, sub) {
+    const b = el('button', 'ob-choice');
+    b.type = 'button';
+    b.appendChild(svgFrom('<svg viewBox="0 0 24 24" aria-hidden="true">' + DIAMOND + '</svg>', 'ob-mark'));
+    const t = el('span');
+    t.appendChild(el('span', 'ob-choice-t', title));
+    if (sub) t.appendChild(el('span', 'ob-choice-s', sub));
+    b.appendChild(t);
+    return b;
+  }
+
+  function pageFocus() {
+    const main = el('div', 'ob-main');
+    main.appendChild(head('What do you read?'));
+    main.appendChild(ornament());
+    main.appendChild(el('p', 'ob-lede', 'Pick any that apply. This sets which tab opens first.'));
+    const list = el('div', 'ob-choices');
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-label', 'What you read');
+    [['books', 'Books', 'EPUB and TXT'],
+     ['comics', 'Comics', 'Manga, manhwa, CBZ'],
+     ['web', 'Web novels', 'Chapters from links you paste']].forEach(function (c) {
+      const b = choiceBtn(c[1], c[2]);
+      b.dataset.value = c[0];
+      b.setAttribute('aria-pressed', String(!!sel[c[0]]));
+      b.addEventListener('click', function () {
+        sel[c[0]] = !sel[c[0]];
+        touched = true;
+        b.setAttribute('aria-pressed', String(sel[c[0]]));
+      });
+      list.appendChild(b);
+    });
+    main.appendChild(list);
+    return main;
+  }
+
+  function swatchList() {
+    const S = window.AppSettings;
+    const all = (S && S.themeSwatches) ? S.themeSwatches() : [];
+    return all.filter(function (t) { return t[5] || t[0] === 'sepia-dark'; });
+  }
+
+  function currentTheme() {
+    const S = window.AppSettings;
+    if (S && typeof S.currentTheme === 'function') return S.currentTheme();
+    return prefGet('app.theme', 'dark');
+  }
+
+  function pageTheme() {
+    const main = el('div', 'ob-main');
+    main.appendChild(head('Pick a look.'));
+    main.appendChild(ornament());
+    main.appendChild(el('p', 'ob-lede', 'This page changes as you choose.'));
+    const grid = el('div', 'ob-swatches');
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', 'App theme');
+    const buttons = swatchList().map(function (t) {
+      const b = el('button', 'ob-swatch');
+      b.type = 'button';
+      b.dataset.value = t[0];
+      b.title = t[1];
+      b.style.background = t[2];
+      b.style.color = t[3];
+      b.appendChild(el('span', 'ob-swatch-aa', 'Aa'));
+      b.appendChild(el('span', 'ob-swatch-name', t[1]));
+      b.addEventListener('click', function () { prefSet('app.theme', t[0]); sync(); });
+      grid.appendChild(b);
+      return b;
+    });
+    function sync() {
+      const now = currentTheme();
+      buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.value === now)); });
+    }
+    sync();
+    main.appendChild(grid);
+    return main;
+  }
+
+  function pageTurns() {
+    const main = el('div', 'ob-main');
+    main.appendChild(head('Page turns.'));
+    main.appendChild(ornament());
+    main.appendChild(el('p', 'ob-lede', 'How pages move when you read a book.'));
+    const seg = el('div', 'ob-seg');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', 'Page turns');
+    const anim = choiceBtn('Animated');
+    const inst = choiceBtn('Instant');
+    anim.dataset.value = 'animated';
+    inst.dataset.value = 'instant';
+    seg.appendChild(anim); seg.appendChild(inst);
+    main.appendChild(seg);
+
+    const preview = el('div', 'ob-preview');
+    preview.setAttribute('aria-hidden', 'true');
+    const mini = el('div', 'ob-mini');
+    const under = el('div', 'ob-mini-leaf');
+    const top = el('div', 'ob-mini-leaf ob-mini-top');
+    for (let i = 0; i < 7; i++) { under.appendChild(el('i')); top.appendChild(el('i')); }
+    mini.appendChild(under); mini.appendChild(top);
+    preview.appendChild(mini);
+    main.appendChild(preview);
+
+    function sync() {
+      const on = prefGet('reader.pageAnimation', true) !== false;
+      anim.setAttribute('aria-pressed', String(on));
+      inst.setAttribute('aria-pressed', String(!on));
+    }
+    function flip() {
+      top.classList.remove('ob-flip');
+      if (reducedMotion()) return;
+      void top.offsetWidth;
+      top.classList.add('ob-flip');
+    }
+    anim.addEventListener('click', function () { prefSet('reader.pageAnimation', true); sync(); flip(); });
+    inst.addEventListener('click', function () { prefSet('reader.pageAnimation', false); sync(); });
+    sync();
+    return main;
+  }
+
+  // A simplified drawing of the home screen. Positions follow the real one:
+  // header (logo diamond, search), then the toolbar above the grid, whose
+  // right side holds Goals, Settings, the accent "+ Add series" button, and
+  // the grid/list switch. Colors are theme variables, so it repaints live.
+  const MOCK = [
+    '<svg class="ob-mock" viewBox="0 0 320 214" role="img" aria-label="The home screen, with the Add series button circled">',
+    '<rect x="0.5" y="0.5" width="319" height="213" rx="14" fill="var(--bg)" stroke="var(--border)"/>',
+    // header: logo diamond + search bar
+    '<g transform="translate(14 14) scale(0.0547)" fill="var(--accent)">',
+    '<path d="M256 112 L400 256 L256 400 L112 256 Z" opacity="0.8"/>',
+    '<path d="M256 144 L368 256 L256 368 L144 256 Z" fill="var(--bg)"/>',
+    '<path d="M256 176 L336 256 L256 336 L176 256 Z"/></g>',
+    '<rect x="52" y="14" width="254" height="28" rx="14" fill="var(--text)" fill-opacity="0.08"/>',
+    '<circle cx="68" cy="28" r="4.5" fill="none" stroke="var(--muted)" stroke-width="1.5"/>',
+    '<path d="M71.5 31.5 L75 35" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round"/>',
+    '<rect x="82" y="25" width="58" height="6" rx="3" fill="var(--muted)" fill-opacity="0.5"/>',
+    // toolbar row
+    '<rect x="14" y="62" width="40" height="6" rx="3" fill="var(--muted)" fill-opacity="0.5"/>',
+    '<rect x="120" y="54" width="34" height="22" rx="7" fill="var(--text)" fill-opacity="0.08" stroke="var(--border)"/>',
+    '<rect x="160" y="54" width="34" height="22" rx="7" fill="var(--text)" fill-opacity="0.08" stroke="var(--border)"/>',
+    '<g class="ob-add">',
+    '<rect x="200" y="54" width="78" height="22" rx="7" fill="var(--accent)"/>',
+    '<path d="M213 65 H221 M217 61 V69" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round"/>',
+    '<text x="227" y="68.6" font-size="9" font-weight="700" fill="var(--bg)">Add series</text></g>',
+    '<rect x="284" y="54" width="22" height="22" rx="7" fill="var(--text)" fill-opacity="0.08" stroke="var(--border)"/>',
+    // highlight ring
+    '<rect class="ob-ring" x="195" y="49" width="88" height="32" rx="11" fill="none" stroke="var(--accent)" stroke-width="2"/>',
+    '<rect x="195" y="49" width="88" height="32" rx="11" fill="none" stroke="var(--accent)" stroke-width="2"/>',
+    // cover cards
+    '<g fill="var(--text)" fill-opacity="0.08" stroke="var(--border)">',
+    '<rect x="14" y="96" width="90" height="104" rx="8"/><rect x="115" y="96" width="90" height="104" rx="8"/><rect x="216" y="96" width="90" height="104" rx="8"/></g>',
+    '<g fill="var(--accent)" fill-opacity="0.35"><path d="M59 128 L71 140 L59 152 L47 140 Z"/><path d="M160 128 L172 140 L160 152 L148 140 Z"/><path d="M261 128 L273 140 L261 152 L249 140 Z"/></g>',
+    '<g fill="var(--muted)" fill-opacity="0.5"><rect x="24" y="170" width="52" height="5" rx="2.5"/><rect x="125" y="170" width="44" height="5" rx="2.5"/><rect x="226" y="170" width="56" height="5" rx="2.5"/></g>',
+    '</svg>',
+  ].join('');
+
+  function pageAdd() {
+    const main = el('div', 'ob-main');
+    main.appendChild(head('Adding your own stuff.'));
+    main.appendChild(ornament());
+    main.appendChild(svgFrom(MOCK));
+    main.appendChild(el('p', 'ob-copy',
+      'Tap this to add a file. EPUB, CBZ, ZIP or TXT from your device, or paste a link to a series.'));
+    return main;
+  }
+
+  function pageDone() {
+    const main = el('div', 'ob-main');
+    main.appendChild(head('You’re set.'));
+    main.appendChild(ornament());
+    main.appendChild(el('p', 'ob-copy', 'Change any of this later in Settings.'));
+    return main;
+  }
+
+  const BUILDERS = [pageFocus, pageTheme, pageTurns, pageAdd, pageDone];
+
+  function buildPage(n) {
+    const page = el('section', 'ob-page');
+    page.dataset.step = String(n);
+    const top = el('div', 'ob-top');
+    top.appendChild(stepDots(n));
+    const skip = el('button', 'ob-link ob-skip', 'Skip');
+    skip.type = 'button';
+    skip.addEventListener('click', function () { finish(true); });
+    top.appendChild(skip);
+    page.appendChild(top);
+    page.appendChild(BUILDERS[n]());
+
+    const nav = el('div', 'ob-nav');
+    if (n > 0) {
+      const back = el('button', 'ob-link ob-back', 'Back');
+      back.type = 'button';
+      back.addEventListener('click', function () { go(n - 1); });
+      nav.appendChild(back);
+    } else {
+      nav.appendChild(el('span', 'ob-spacer'));
+    }
+    const last = n === STEPS - 1;
+    const next = el('button', 'ob-btn ob-next', last ? 'Start reading' : 'Next');
+    next.type = 'button';
+    next.addEventListener('click', function () { if (last) finish(false); else go(n + 1); });
+    nav.appendChild(next);
+    page.appendChild(nav);
+    return page;
+  }
+
+  function focusHeading(page) {
+    const h = page.querySelector('.ob-h');
+    if (h) { try { h.focus({ preventScroll: true }); } catch (e) {} }
+  }
+
+  // ── Turning ───────────────────────────────────────────────────────────────
+
+  function go(n) {
+    if (!ui || busy || n < 0 || n >= STEPS || n === step) return;
+    const old = ui.page;
+    const fwd = n > step;
+    const next = buildPage(n);
+    step = n;
+    ui.page = next;
+    if (!animateTurns()) {
+      ui.pages.replaceChild(next, old);
+      focusHeading(next);
+      return;
+    }
+    busy = true;
+    old.inert = true;
+    if (fwd) {
+      next.classList.add('ob-under');
+      ui.pages.insertBefore(next, old);
+      old.classList.add('ob-out');
+    } else {
+      next.classList.add('ob-in');
+      ui.pages.appendChild(next);
+      old.classList.add('ob-under');
+    }
+    focusHeading(next);
+    setTimeout(function () {
+      if (old.parentNode) old.parentNode.removeChild(old);
+      next.classList.remove('ob-under', 'ob-in');
+      busy = false;
+    }, TURN_MS + 30);
+  }
+
+  // ── Open / close ──────────────────────────────────────────────────────────
+
+  const COVER_EMBLEM = '<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">' +
+    '<path d="M256 112 L400 256 L256 400 L112 256 Z" opacity="0.8"/>' +
+    '<path d="M256 144 L368 256 L256 368 L144 256 Z" fill="var(--bg, #0a0a0a)"/>' +
+    '<path d="M256 176 L336 256 L256 336 L176 256 Z"/></svg>';
+
+  function buildStage() {
+    const stage = el('div', 'ob-stage');
+    stage.setAttribute('aria-hidden', 'true');
+    const rise = el('div', 'ob-rise');
+    const zoom = el('div', 'ob-zoom');
+    const box = el('div', 'ob-bookbox');
+    box.appendChild(el('div', 'ob-bk-page'));
+    const cover = el('div', 'ob-cover');
+    const front = el('div', 'ob-cover-front');
+    front.appendChild(svgFrom(COVER_EMBLEM));
+    cover.appendChild(front);
+    cover.appendChild(el('div', 'ob-cover-back'));
+    box.appendChild(cover);
+    zoom.appendChild(box);
+    rise.appendChild(zoom);
+    stage.appendChild(rise);
+    return stage;
+  }
+
+  // How far the closed book must scale so its page covers the viewport.
+  function setFill(root) {
+    const probe = root.querySelector('.ob-rise');
+    // offsetWidth/Height ignore transforms, so mid-rise scale does not matter.
+    const w = probe ? probe.offsetWidth : 150;
+    const h = probe ? probe.offsetHeight : 210;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    root.style.setProperty('--ob-fill', String(Math.max(vw / w, vh / h) * 1.04));
+  }
+
+  function setInert(on, root) {
+    if (on) {
+      inerted = [];
+      Array.prototype.forEach.call(document.body.children, function (n) {
+        if (n === root || n.tagName === 'SCRIPT') return;
+        if (!n.inert) { n.inert = true; inerted.push(n); }
+      });
+    } else {
+      inerted.forEach(function (n) { n.inert = false; });
+      inerted = [];
+    }
+  }
+
+  function onKey(e) {
+    if (!ui) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      finish(true);
+    } else if (e.key === 'Tab') {
+      // Keep Tab inside the dialog.
+      const items = Array.prototype.filter.call(
+        ui.page.querySelectorAll('button'), function (b) { return !b.disabled; });
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  }
+
+  function open() {
+    if (ui) return;
+    lastFocus = document.activeElement;
+    const reduced = reducedMotion();
+    step = 0;
+    busy = false;
+    touched = false;
+    const existing = prefGet('app.focus', null);
+    sel = FOCUS_VALUES.indexOf(existing) !== -1 && prefGet('app.onboarded', false) === true
+      ? selFromFocus(existing) : { books: false, comics: false, web: false };
+
+    const root = el('div', 'ob-root');
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-label', 'Setup');
+    const pages = el('div', 'ob-pages');
+    const first = buildPage(0);
+    pages.appendChild(first);
+    ui = { root: root, pages: pages, page: first };
+
+    if (reduced) {
+      root.dataset.phase = 'page';
+    } else {
+      root.dataset.phase = 'open';
+      root.appendChild(buildStage());
+    }
+    root.appendChild(pages);
+    document.body.appendChild(root);
+    setInert(true, root);
+    window.addEventListener('keydown', onKey, true);
+
+    if (reduced) { focusHeading(first); return; }
+    setFill(root);
+    busy = true;
+    setTimeout(function () {
+      if (!ui || ui.root !== root) return;
+      root.dataset.phase = 'page';
+      busy = false;
+      focusHeading(ui.page);
+    }, OPEN_MS);
+  }
+
+  function finish(skipped) {
+    if (!ui) return;
+    const root = ui.root;
+    if (root.dataset.closing) return;
+    // Answer the focus question: what was picked, else keep an earlier choice,
+    // else 'both'.
+    if (touched) prefSet('app.focus', focusFor(sel));
+    else if (FOCUS_VALUES.indexOf(prefGet('app.focus', null)) === -1) prefSet('app.focus', 'both');
+    prefSet('app.onboarded', true);
+    root.dataset.closing = '1';
+    window.removeEventListener('keydown', onKey, true);
+
+    function teardown() {
+      if (root.parentNode) root.parentNode.removeChild(root);
+      setInert(false);
+      ui = null;
+      if (lastFocus && document.contains(lastFocus)) { try { lastFocus.focus(); } catch (e) {} }
+      lastFocus = null;
+    }
+    if (reducedMotion() || skipped) { teardown(); return; }
+    setFill(root);
+    if (!root.querySelector('.ob-stage')) root.insertBefore(buildStage(), root.firstChild);
+    root.dataset.phase = 'close';
+    setTimeout(teardown, CLOSE_MS);
+  }
+
+  function maybeOffer() {
+    if (offered || ui || isDone()) return false;
+    offered = true;
+    open();
+    return true;
+  }
+
+  window.Onboarding = { open: open, isDone: isDone, maybeOffer: maybeOffer };
+})();

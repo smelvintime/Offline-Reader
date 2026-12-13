@@ -178,6 +178,7 @@ js/goals.js         window.Goals  (optional — app must run without it) — age
 js/thoughts.js      window.Thoughts  (thoughts-screen + end-of-book UI) — agent: thoughts
 js/sources.js       window.Sources   (sources-screen + home shelf)      — agent: sources
 js/settings.js      window.AppSettings (settings-screen + theme engine + focus sheet) — agent: settings
+js/onboarding.js    window.Onboarding (first-run setup book; optional — settings.js falls back to the focus sheet) — agent: onboarding
 js/catalogue.js     window.Catalogue  (boots the app)         — agent: catalogue
 ```
 

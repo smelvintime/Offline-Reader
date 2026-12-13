@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Onboarding test harness</title>
+  <link rel="stylesheet" href="../css/settings.css">
+  <link rel="stylesheet" href="../css/onboarding.css">
+  <style>
+    body { margin: 0; padding: 12px; background: #0a0a0a; color: #f0f0f0;
+           font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+    #log { margin-top: 12px; white-space: pre-wrap; }
+    .pass { color: #34d399; }
+    .fail { color: #f0616d; }
+  </style>
+  <script>try { localStorage.clear(); } catch (e) {}</script>
+</head>
+<body>
+  <div id="log"></div>
+  <div id="summary"></div>
+  <script src="../js/config.js"></script>
+  <script src="../js/platform.js"></script>
+  <script src="../js/store.js"></script>
+  <script src="../js/settings.js"></script>
+  <script src="../js/onboarding.js"></script>
+  <script>
+    'use strict';
+    const results = { passed: 0, failed: 0, lines: [] };
+    window.__results = results;
+    function report(ok, label, detail) {
+      const row = document.createElement('div');
+      row.className = ok ? 'pass' : 'fail';
+      row.textContent = (ok ? 'PASS  ' : 'FAIL  ') + label + (ok || !detail ? '' : '  ' + detail);
+      document.getElementById('log').appendChild(row);
+      results[ok ? 'passed' : 'failed']++;
+      results.lines.push(row.textContent);
+    }
+    function assert(v, label, detail) { report(!!v, label, detail); }
+    function assertEq(a, e, label) { report(Object.is(a, e), label, 'got ' + JSON.stringify(a) + ', wanted ' + JSON.stringify(e)); }
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const until = async fn => { for (let i = 0; i < 300 && !fn(); i++) await sleep(10); return fn(); };
+    const root = () => document.querySelector('.ob-root');
+    const q = sel => document.querySelector('.ob-page:not(.ob-out) ' + sel) || document.querySelector(sel);
+    const click = sel => q(sel).click();
+    async function opened() { await until(() => root() && root().dataset.phase === 'page'); }
+    async function turned(n) { await until(() => document.querySelectorAll('.ob-page').length === 1 && q('.ob-page') && document.querySelector('.ob-page').dataset.step === String(n)); }
+
+    window.__done = (async function () {
+      assert(window.Onboarding && Onboarding.open && Onboarding.isDone, 'Onboarding API is exposed');
+      assertEq(Onboarding.isDone(), false, 'a clean profile is not onboarded');
+
+      // First run through the real hook.
+      AppSettings.maybeOfferFocus();
+      assert(root(), 'shows on first run');
+      assertEq(document.querySelector('.set-focus-sheet'), null, 'the old focus sheet is not shown');
+      assertEq(root().getAttribute('role'), 'dialog', 'it is a dialog');
+      assertEq(root().getAttribute('aria-modal'), 'true', 'it is modal');
+      await opened();
+      assert(document.activeElement && document.activeElement.classList.contains('ob-h'), 'focus moves to the page heading');
+      assertEq(document.activeElement.textContent, 'What do you read?', 'page 1 heading');
+
+      // Focus mapping.
+      const pick = v => document.querySelector('.ob-choice[data-value="' + v + '"]').click();
+      async function finishWith(values, expected, label) {
+        if (!root()) Onboarding.open();
+        await opened();
+        values.forEach(pick);
+        document.querySelector('.ob-skip').click();
+        assertEq(Store.prefs.get('app.focus', null), expected, label);
+        assertEq(root(), null, 'closed after: ' + label);
+        Store.prefs.set('app.focus', null);
+      }
+      Store.prefs.set('app.focus', null);
+      await finishWith(['comics'], 'comics', 'only Comics maps to comics');
+      await finishWith(['books'], 'books', 'only Books maps to books');
+      await finishWith(['web'], 'books', 'only Web novels maps to books');
+      await finishWith(['books', 'web'], 'books', 'Books and Web novels map to books');
+      await finishWith(['comics', 'books'], 'both', 'Comics plus Books maps to both');
+      await finishWith(['comics', 'web'], 'both', 'Comics plus Web novels maps to both');
+      await finishWith([], 'both', 'nothing selected maps to both');
+
+      // Walk the pages.
+      Store.prefs.set('app.onboarded', false);
+      Store.prefs.set('app.focus', null);
+      Onboarding.open();
+      await opened();
+      pick('comics');
+      assertEq(document.querySelector('.ob-choice[data-value="comics"]').getAttribute('aria-pressed'), 'true', 'a choice toggles on');
+      assertEq(document.querySelector('.ob-back'), null, 'no Back on page 1');
+      click('.ob-next');
+      await turned(1);
+      assertEq(document.querySelector('.ob-h').textContent, 'Pick a look.', 'page 2 heading');
+      assert(document.querySelector('.ob-swatch[data-value="sepia-dark"]'), 'sepia-dark is offered');
+      assert(document.querySelector('.ob-swatch[data-value="sepia"]'), 'sepia is offered');
+      document.querySelector('.ob-swatch[data-value="nord"]').click();
+      assertEq(Store.prefs.get('app.theme', null), 'nord', 'tapping a swatch writes app.theme');
+      assertEq(document.documentElement.getAttribute('data-apptheme'), 'nord', 'and the page repaints live');
+      assertEq(document.querySelector('.ob-swatch[data-value="nord"]').getAttribute('aria-pressed'), 'true', 'swatch shows pressed');
+      click('.ob-next');
+      await turned(2);
+      document.querySelector('.ob-choice[data-value="instant"]').click();
+      assertEq(Store.prefs.get('reader.pageAnimation', null), false, 'Instant writes pageAnimation=false');
+      document.querySelector('.ob-choice[data-value="animated"]').click();
+      assertEq(Store.prefs.get('reader.pageAnimation', null), true, 'Animated writes pageAnimation=true');
+      click('.ob-next');
+      await turned(3);
+      assert(document.querySelector('svg.ob-mock'), 'page 4 shows the home mock');
+      assert(/Tap this to add a file/.test(document.querySelector('.ob-copy').textContent), 'page 4 copy');
+      click('.ob-back');
+      await turned(2);
+      click('.ob-next'); await turned(3);
+      click('.ob-next'); await turned(4);
+      assertEq(document.querySelector('.ob-next').textContent, 'Start reading', 'last page button');
+      assert(!/—/.test(root().textContent), 'no em dashes in the copy');
+      click('.ob-next');
+      await until(() => !root());
+      assertEq(root(), null, 'Start reading closes the book');
+      assertEq(Store.prefs.get('app.focus', null), 'comics', 'finishing writes the focus');
+      assertEq(Store.prefs.get('app.onboarded', null), true, 'finishing sets app.onboarded');
+      assertEq(document.body.children[0].inert, false, 'the page is no longer inert');
+
+      // Not shown again.
+      assertEq(Onboarding.isDone(), true, 'isDone after onboarding');
+      const before = document.querySelectorAll('.ob-root').length;
+      Onboarding.maybeOffer();
+      assertEq(document.querySelectorAll('.ob-root').length, before, 'maybeOffer is a no-op once onboarded');
+
+      // Older installs with a focus are treated as onboarded.
+      Store.prefs.set('app.onboarded', false);
+      Store.prefs.set('app.focus', 'books');
+      assertEq(Onboarding.isDone(), true, 'an existing app.focus counts as onboarded');
+
+      // Escape = Skip, and the page is inert while open.
+      Store.prefs.set('app.onboarded', false);
+      Store.prefs.set('app.focus', null);
+      Onboarding.open();
+      await opened();
+      assertEq(document.getElementById('log').inert, true, 'the rest of the page is inert while open');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await until(() => !root());
+      assertEq(root(), null, 'Escape skips');
+      assertEq(Store.prefs.get('app.onboarded', null), true, 'skip sets app.onboarded');
+      assertEq(Store.prefs.get('app.focus', null), 'both', 'skip defaults focus to both');
+
+      // Run setup again row.
+      AppSettings.openScreen();
+      const rowBtn = Array.from(document.querySelectorAll('#settings-screen .set-nav-btn')).find(b => /Run setup again/.test(b.textContent));
+      assert(rowBtn, 'Settings has a Run setup again row');
+      rowBtn.click();
+      assert(root(), 'the row opens the setup');
+      await opened();
+      document.querySelector('.ob-skip').click();
+      assertEq(Store.prefs.get('app.focus', null), 'both', 'skipping a re-run keeps the earlier focus');
+
+      const summary = document.getElementById('summary');
+      summary.textContent = results.failed === 0 ? 'ALL GREEN — ' + results.passed + ' assertions'
+        : results.failed + ' FAILED / ' + results.passed + ' passed';
+      summary.className = results.failed === 0 ? 'pass' : 'fail';
+      document.title = (results.failed === 0 ? 'PASS' : 'FAIL') + ' — Onboarding test harness';
+      return results;
+    })().catch(e => { report(false, 'harness threw', String(e && e.stack || e)); document.title = 'FAIL — Onboarding test harness'; });
+  </script>
+</body>
+</html>

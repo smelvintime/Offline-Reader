@@ -19,8 +19,8 @@
 
   const FOCUS_VALUES = ['books', 'comics', 'both'];
   const TURN_MS = 450;
-  const OPEN_MS = 1250;
-  const CLOSE_MS = 850;
+  const OPEN_MS = 2550;
+  const CLOSE_MS = 1900;
   const STEPS = 5;
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -377,6 +377,7 @@
     const stage = el('div', 'ob-stage');
     stage.setAttribute('aria-hidden', 'true');
     const rise = el('div', 'ob-rise');
+    const slide = el('div', 'ob-slide');
     const zoom = el('div', 'ob-zoom');
     const box = el('div', 'ob-bookbox');
     box.appendChild(el('div', 'ob-bk-page'));
@@ -384,10 +385,13 @@
     const front = el('div', 'ob-cover-front');
     front.appendChild(svgFrom(COVER_EMBLEM));
     cover.appendChild(front);
-    cover.appendChild(el('div', 'ob-cover-back'));
+    const back = el('div', 'ob-cover-back');
+    back.appendChild(svgFrom(ORNAMENT));
+    cover.appendChild(back);
     box.appendChild(cover);
     zoom.appendChild(box);
-    rise.appendChild(zoom);
+    slide.appendChild(zoom);
+    rise.appendChild(slide);
     stage.appendChild(rise);
     return stage;
   }
@@ -447,6 +451,7 @@
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', 'Setup');
+    root.appendChild(el('div', 'ob-backdrop'));
     const pages = el('div', 'ob-pages');
     const first = buildPage(0);
     pages.appendChild(first);
@@ -495,7 +500,7 @@
     }
     if (reducedMotion() || skipped) { teardown(); return; }
     setFill(root);
-    if (!root.querySelector('.ob-stage')) root.insertBefore(buildStage(), root.firstChild);
+    if (!root.querySelector('.ob-stage')) root.insertBefore(buildStage(), root.querySelector('.ob-pages'));
     root.dataset.phase = 'close';
     setTimeout(teardown, CLOSE_MS);
   }

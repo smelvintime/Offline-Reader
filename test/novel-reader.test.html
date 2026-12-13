@@ -1373,11 +1373,16 @@ const T = {
     this.mode('paged');
     ok(q('.nv-as-mode').hidden, 'the style switch is hidden in paged mode');
     ok(label() === '0.5s', 'paged shows the interval', label());
-    const p0 = window.NovelReader.state().page;
+    // The endless run may leave us near the chapter end. Page numbers
+    // restart at zero when an automatic turn enters the next chapter.
+    const beforeTurn = window.NovelReader.state();
     play().click();
     await wait(1400);
-    const p1 = window.NovelReader.state().page;
-    ok(p1 >= p0 + 1, 'paged mode turns pages by itself', p0 + ' -> ' + p1);
+    const afterTurn = window.NovelReader.state();
+    ok(afterTurn.chapterIndex === beforeTurn.chapterIndex + 1 ||
+       (afterTurn.chapterIndex === beforeTurn.chapterIndex && afterTurn.page > beforeTurn.page),
+       'paged mode turns pages by itself',
+       beforeTurn.chapterIndex + ':' + beforeTurn.page + ' -> ' + afterTurn.chapterIndex + ':' + afterTurn.page);
     ok(!q('.nv-doc').classList.contains('nv-animate'), 'respecting the instant page-turn default');
     const wasPlaying = playing();
     // Switching mode stops it.

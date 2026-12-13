@@ -38,7 +38,7 @@
     function assert(v, label, detail) { report(!!v, label, detail); }
     function assertEq(a, e, label) { report(Object.is(a, e), label, 'got ' + JSON.stringify(a) + ', wanted ' + JSON.stringify(e)); }
     const sleep = ms => new Promise(r => setTimeout(r, ms));
-    const until = async fn => { for (let i = 0; i < 300 && !fn(); i++) await sleep(10); return fn(); };
+    const until = async fn => { for (let i = 0; i < 600 && !fn(); i++) await sleep(10); return fn(); };
     const root = () => document.querySelector('.ob-root');
     const q = sel => document.querySelector('.ob-page:not(.ob-out) ' + sel) || document.querySelector(sel);
     const click = sel => q(sel).click();

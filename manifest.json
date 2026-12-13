@@ -6,8 +6,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#2b2219",
-  "theme_color": "#2b2219",
+  "background_color": "#e3d2b0",
+  "theme_color": "#e3d2b0",
   "categories": ["books", "entertainment"],
   "share_target": {
     "action": "./",

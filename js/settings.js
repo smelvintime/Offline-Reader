@@ -163,7 +163,7 @@
   // custom, two inline properties: the stylesheet is the DOM contract.
 
   // What a user who never chose gets (and the fallback for an unknown value).
-  const DEFAULT_THEME = 'sepia-dark';
+  const DEFAULT_THEME = 'tan';
 
   const APP_THEMES = ['dark', 'dim', 'black', 'light', 'cream', 'sepia', 'tan', 'nord', 'forest',
                       'cream-dark', 'sepia-dark', 'tan-dark', 'nord-light', 'forest-light', 'custom'];

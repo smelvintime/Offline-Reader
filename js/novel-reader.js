@@ -117,7 +117,7 @@
     lineHeight: 1.65,
     width:      'normal',
     align:      'left',
-    theme:      'sepia-dark',
+    theme:      'tan',
     paraSpacing:'normal',
     indent:     false,
     letterSpacing: 0,

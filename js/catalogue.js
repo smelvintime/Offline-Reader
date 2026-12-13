@@ -1756,7 +1756,7 @@
     }
     if (tab === 'manga' || tab === 'manhwa') {
       dom.emptyTitle.textContent = 'No comics yet';
-      dom.emptyBody.textContent = 'No comics here yet. Bring your own — add a source you like, or import CBZ files.';
+      dom.emptyBody.textContent = 'No comics yet. Add a source you like, or import CBZ files.';
       const hasSources = !!(window.Sources && typeof window.Sources.openScreen === 'function');
       if (hasSources) {
         dom.emptyAction.textContent = 'Add a source';
@@ -1778,7 +1778,14 @@
     }
     const label = (TABS.find(function (t) { return t.id === tab; }) || {}).label || 'series';
     dom.emptyTitle.textContent = 'Nothing here yet';
-    dom.emptyBody.textContent = 'No ' + label.toLowerCase() + ' in this catalogue. Try the All tab, or add a series of your own.';
+    if (tab === 'all') {
+      dom.emptyBody.textContent = 'Add a file (EPUB, TXT, CBZ) from this device, or paste a link to a series.';
+      dom.emptyAction.textContent = 'Add a series';
+      dom.emptyAction.style.display = 'inline-flex';
+      dom.emptyAction.onclick = openImporter;
+      return;
+    }
+    dom.emptyBody.textContent = 'No ' + label.toLowerCase() + ' yet. Try the All tab, or add a series of your own.';
   }
 
   // ─────────────────────────────────────────────────────────────────────────

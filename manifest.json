@@ -9,15 +9,6 @@
   "background_color": "#faf3e3",
   "theme_color": "#faf3e3",
   "categories": ["books", "entertainment"],
-  "share_target": {
-    "action": "./",
-    "method": "GET",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "url": "add"
-    }
-  },
   "icons": [
     {
       "src": "icon.svg",

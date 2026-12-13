@@ -19,7 +19,6 @@
   <link rel="stylesheet" href="./css/importer.css">
   <link rel="stylesheet" href="./css/goals.css">
   <link rel="stylesheet" href="./css/thoughts.css">
-  <link rel="stylesheet" href="./css/sources.css">
   <link rel="stylesheet" href="./css/settings.css">
   <link rel="stylesheet" href="./css/voice.css">
   <link rel="stylesheet" href="./css/onboarding.css">
@@ -127,10 +126,6 @@
       <div id="home-state">
         <div class="spinner"></div>
         <div>Loading library…</div>
-      </div>
-      <div id="latest-section" style="display:none">
-        <div class="home-section-label">Latest Updates</div>
-        <div id="latest-updates-list"></div>
       </div>
       <div id="series-section" style="display:none">
         <div class="home-section-label">All Series</div>
@@ -249,7 +244,7 @@
 
   <!-- Load order is part of the contract — see docs/ARCHITECTURE.md §2:
        config → platform → store → covers → jszip → image-zoom → reader → novel-reader →
-       importer → goals → thoughts → sources → settings → onboarding → catalogue. platform
+       importer → goals → thoughts → settings → onboarding → catalogue. platform
        sits before store because it is the only file allowed to touch
        Capacitor and everything after it may probe window.Platform at parse
        time; covers is dependency-free (no screen, no registerScreen) so it
@@ -263,7 +258,7 @@
   <script src="./jszip.min.js"></script>
   <script src="./js/image-zoom.js"></script>
   <script src="./js/reader.js"></script>
-  <!-- novel-reader, importer, goals, thoughts, sources and settings each
+  <!-- novel-reader, importer, goals, thoughts and settings each
        register their own screen, so they must load after reader.js (which
        defines registerScreen) and before catalogue.js, which boots the app
        and calls into them. settings.js also applies the app theme at parse
@@ -279,7 +274,6 @@
   <script src="./js/importer.js"></script>
   <script src="./js/goals.js"></script>
   <script src="./js/thoughts.js"></script>
-  <script src="./js/sources.js"></script>
   <script src="./js/settings.js"></script>
   <!-- onboarding is the first-run setup book: after settings.js (whose
        first-run hook calls it), before catalogue.js, which triggers that hook. -->

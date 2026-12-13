@@ -119,17 +119,13 @@
   // (`e.on !== false` — hiding content is the worse failure), and `series`
   // coerced always-on. Keep the two implementations in lock-step.
 
-  const SECTION_IDS = ['continue', 'goals', 'sources', 'latest', 'series'];
+  // Sources (online catalogues) and Latest updates are retired: this is an
+  // offline reader and series only arrive as files. A stored home.sections
+  // that still names them is fine; unknown ids are dropped on read.
+  const SECTION_IDS = ['continue', 'goals', 'series'];
 
-  // §2.1 effect 2: while the pref is UNSET the default order is focus-derived
-  // — comics promotes Latest updates to directly under Continue (serialized
-  // comics reading is release-driven); books/both keep today's order. Once
-  // home.sections is written the stored array wins and focus never touches
-  // it again.
   function defaultSections() {
-    const order = readFocus() === 'comics'
-      ? ['continue', 'latest', 'goals', 'sources', 'series']
-      : ['continue', 'goals', 'sources', 'latest', 'series'];
+    const order = ['continue', 'goals', 'series'];
     return order.map(function (id) { return { id: id, on: true }; });
   }
 
@@ -733,8 +729,6 @@
 
     dom.homeBody      = document.getElementById('home-body');
     dom.homeState     = document.getElementById('home-state');
-    dom.latestSection = document.getElementById('latest-section');
-    dom.latestList    = document.getElementById('latest-updates-list');
     dom.seriesSection = document.getElementById('series-section');
     dom.seriesGrid    = document.getElementById('series-grid');
     dom.homeSearch    = document.getElementById('home-search');
@@ -752,7 +746,6 @@
     buildTabs();
     buildContinue();
     buildGoalsSlot();
-    buildSourcesSlot();
     buildGridToolbar();
     buildEmptyState();
     buildSeriesExtras();
@@ -766,18 +759,15 @@
   }
 
   // ── Section registry placement (PLAN7 §2.12) ─────────────────────────────
-  // The five customizable sections, by registry id. #cat-tabs stays fixed
-  // above everything customizable because the tab bar filters the whole home
-  // (Latest and the grid alike), not just the grid. #latest-section and
-  // #series-section are index.html-native: they are MOVED into position
+  // The customizable sections, by registry id. #cat-tabs stays fixed
+  // above everything customizable because the tab bar filters the whole
+  // home, not just the grid. #series-section is index.html-native: they are MOVED into position
   // (appendChild re-parents), never rebuilt — #series-section's internals
   // (toolbar, grid, chunking, empty state) travel with it as a sealed unit.
 
   function sectionNode(id) {
     if (id === 'continue') return dom.continueSection || null;
     if (id === 'goals')    return dom.goalsSlot || null;
-    if (id === 'sources')  return dom.sourcesSlot || null;
-    if (id === 'latest')   return dom.latestSection || null;
     if (id === 'series')   return dom.seriesSection || null;
     return null;
   }
@@ -792,11 +782,11 @@
       want.push(node);
       // Visibility: hidden sections are display:none at the root and their
       // render calls short-circuit (renderHome/renderContinue consult
-      // sectionVisible before doing any work). The two slots have no other
-      // display writer, so this is also where they are re-shown; Continue and
-      // Latest own their visible-state display in their render paths, and
+      // sectionVisible before doing any work). The goals slot has no other
+      // display writer, so this is also where it is re-shown; Continue owns
+      // its visible-state display in their render paths, and
       // `series` is never hidden (`on` is coerced true on read).
-      if (entry.id === 'goals' || entry.id === 'sources') {
+      if (entry.id === 'goals') {
         node.style.display = entry.on ? '' : 'none';
       } else if (!entry.on) {
         node.style.display = 'none';
@@ -893,16 +883,6 @@
     dom.goalsSlot = slot;
   }
 
-  // Same fixture pattern for sources (PLAN7 §2.2): the slot is catalogue's,
-  // the contents are sources.js's — it fills the rail from its own
-  // data-screen MutationObserver on entering home-screen, exactly like
-  // goals' renderSlot. Module absent → the slot stays empty (invisible).
-  function buildSourcesSlot() {
-    const slot = el('div');
-    slot.id = 'sources-home-slot';
-    dom.sourcesSlot = slot;
-  }
-
   function buildGridToolbar() {
     const bar = el('div', 'cat-toolbar');
     bar.id = 'cat-grid-toolbar';
@@ -916,7 +896,7 @@
     const addBtn = el('button', 'cat-btn cat-btn--accent');
     addBtn.id = 'cat-add-series';
     addBtn.type = 'button';
-    addBtn.setAttribute('aria-label', 'Add a series by link or file');
+    addBtn.setAttribute('aria-label', 'Add a series from a file');
     addBtn.appendChild(icon('plus', 14));
     addBtn.appendChild(el('span', null, 'Add series'));
     addBtn.addEventListener('click', openImporter);
@@ -938,16 +918,17 @@
     }
 
     // Settings, the same guarded pattern (PLAN7 §2.1): no window.AppSettings,
-    // no button — with js/settings.js deleted the toolbar looks exactly as it
-    // did before the feature existed.
+    // no button. It lives in the top-right corner of the home header, not in
+    // this toolbar, so it is reachable without scrolling to the grid.
     let settingsBtn = null;
-    if (window.AppSettings && typeof window.AppSettings.openScreen === 'function') {
-      settingsBtn = el('button', 'cat-btn');
+    const headerInner = document.getElementById('home-header-inner');
+    if (headerInner && window.AppSettings && typeof window.AppSettings.openScreen === 'function') {
+      settingsBtn = el('button', 'home-settings-btn');
       settingsBtn.id = 'cat-settings-btn';
       settingsBtn.type = 'button';
       settingsBtn.setAttribute('aria-label', 'App settings');
-      settingsBtn.appendChild(icon('gear', 14));
-      settingsBtn.appendChild(el('span', null, 'Settings'));
+      settingsBtn.title = 'Settings';
+      settingsBtn.appendChild(icon('gear', 20));
       settingsBtn.addEventListener('click', function () {
         if (window.AppSettings && typeof window.AppSettings.openScreen === 'function') window.AppSettings.openScreen();
       });
@@ -977,7 +958,7 @@
     bar.appendChild(count);
     bar.appendChild(spacer);
     if (goalsBtn) bar.appendChild(goalsBtn);
-    if (settingsBtn) bar.appendChild(settingsBtn);
+    if (settingsBtn) headerInner.appendChild(settingsBtn);
     bar.appendChild(addBtn);
     bar.appendChild(group);
 
@@ -1005,8 +986,8 @@
     action.type = 'button';
     action.style.display = 'none';
 
-    // Second, quieter action — the comics empty state offers two doors
-    // (sources and the importer, §2.1 effect 4).
+    // Second, quieter action slot. Unused since the online sources were
+    // retired, kept so an empty state can offer two doors again.
     const action2 = el('button', 'cat-btn');
     action2.type = 'button';
     action2.style.display = 'none';
@@ -1288,13 +1269,6 @@
     syncLayout();
     renderContinue();
 
-    // Latest updates is a "what's new" rail — it makes no sense while the user
-    // is searching, and My Library has its own ordering (newest added first).
-    // A section hidden via home.sections does no work at all (§2.12).
-    const showLatest = sectionVisible('latest') && !searchQuery && tab !== 'library' && list.length > 0;
-    if (dom.latestSection) dom.latestSection.style.display = showLatest ? 'block' : 'none';
-    if (showLatest) renderLatest(list);
-
     if (dom.seriesSection) dom.seriesSection.style.display = 'block';
     if (dom.sectionLabel) {
       dom.sectionLabel.textContent =
@@ -1445,7 +1419,7 @@
     await openChapter(series, chapter, { resume: p });
   }
 
-  // ── Latest updates ───────────────────────────────────────────────────────
+  // ── Chapter dates ───────────────────────────────────────────────────────
 
   function latestChapter(s) {
     const chs = s.chapters || [];
@@ -1503,53 +1477,6 @@
       b.appendChild(el('span', null, series.type === 'manhwa' ? 'Manhwa' : 'Manga'));
     }
     return b;
-  }
-
-  function renderLatest(list) {
-    const container = dom.latestList;
-    if (!container) return;
-    container.textContent = '';
-
-    const sorted = list.slice().sort(function (a, b) {
-      const ad = latestDate(a), bd = latestDate(b);
-      if (!ad && !bd) return 0;
-      if (!ad) return 1;
-      if (!bd) return -1;
-      return new Date(bd) - new Date(ad);
-    }).slice(0, 15);
-
-    sorted.forEach(function (s) {
-      const lc = latestChapter(s);
-      const row = el('button', 'update-row');
-      row.type = 'button';
-      row.setAttribute('aria-label', 'Open ' + s.title);
-
-      const src = imgUrl(s.cover);
-      if (src) {
-        const img = document.createElement('img');
-        img.className = 'update-thumb'; img.src = src; img.alt = ''; img.loading = 'lazy';
-        img.addEventListener('error', function () {
-          const ph = placeholder(s, 'update-thumb-ph');
-          img.replaceWith(ph);
-        });
-        row.appendChild(img);
-      } else {
-        row.appendChild(placeholder(s, 'update-thumb-ph'));
-      }
-
-      const info = el('div', 'update-info');
-      info.appendChild(el('div', 'update-title', s.title));
-      const meta = el('div', 'update-meta');
-      meta.appendChild(kindBadge(s));
-      meta.appendChild(el('span', 'cat-dot', '·'));
-      meta.appendChild(el('span', null, lc ? (lc.num != null ? 'Ch. ' + lc.num : chapterName(lc)) : 'No chapters'));
-      info.appendChild(meta);
-      row.appendChild(info);
-
-      row.appendChild(el('div', 'update-date', fmtDate(latestDate(s))));
-      row.addEventListener('click', function () { openSeries(s); });
-      container.appendChild(row);
-    });
   }
 
   // ── Series grid ──────────────────────────────────────────────────────────
@@ -1736,11 +1663,10 @@
       return;
     }
     // Focus-flavored guidance (§2.1 effect 4). All copy is app-authored and
-    // lands as textContent; every module call is guarded — with sources.js
-    // absent the comics state simply offers one door instead of two.
+    // lands as textContent.
     if (tab === 'library') {
       dom.emptyTitle.textContent = 'Your library is empty';
-      dom.emptyBody.textContent = 'Nothing here yet. Add a file (EPUB, TXT, CBZ) from this device, or paste a link to a series you already read.';
+      dom.emptyBody.textContent = 'Nothing here yet. Add a file (EPUB, TXT, CBZ) from this device.';
       dom.emptyAction.textContent = 'Add a series';
       dom.emptyAction.style.display = 'inline-flex';
       dom.emptyAction.onclick = openImporter;
@@ -1756,30 +1682,16 @@
     }
     if (tab === 'manga' || tab === 'manhwa') {
       dom.emptyTitle.textContent = 'No comics yet';
-      dom.emptyBody.textContent = 'No comics yet. Add a source you like, or import CBZ files.';
-      const hasSources = !!(window.Sources && typeof window.Sources.openScreen === 'function');
-      if (hasSources) {
-        dom.emptyAction.textContent = 'Add a source';
-        dom.emptyAction.style.display = 'inline-flex';
-        dom.emptyAction.onclick = function () {
-          if (window.Sources && typeof window.Sources.openScreen === 'function') window.Sources.openScreen();
-        };
-        if (dom.emptyAction2) {
-          dom.emptyAction2.textContent = 'Import CBZ files';
-          dom.emptyAction2.style.display = 'inline-flex';
-          dom.emptyAction2.onclick = openImporter;
-        }
-      } else {
-        dom.emptyAction.textContent = 'Import CBZ files';
-        dom.emptyAction.style.display = 'inline-flex';
-        dom.emptyAction.onclick = openImporter;
-      }
+      dom.emptyBody.textContent = 'No comics yet. Import CBZ or ZIP files from this device.';
+      dom.emptyAction.textContent = 'Import CBZ files';
+      dom.emptyAction.style.display = 'inline-flex';
+      dom.emptyAction.onclick = openImporter;
       return;
     }
     const label = (TABS.find(function (t) { return t.id === tab; }) || {}).label || 'series';
     dom.emptyTitle.textContent = 'Nothing here yet';
     if (tab === 'all') {
-      dom.emptyBody.textContent = 'Add a file (EPUB, TXT, CBZ) from this device, or paste a link to a series.';
+      dom.emptyBody.textContent = 'Add a file (EPUB, TXT, CBZ) from this device.';
       dom.emptyAction.textContent = 'Add a series';
       dom.emptyAction.style.display = 'inline-flex';
       dom.emptyAction.onclick = openImporter;
@@ -2669,7 +2581,6 @@
     if (s === 'import-screen')   { closeVia('Importer');    return; }
     if (s === 'goals-screen')    { closeVia('Goals');       return; }
     if (s === 'settings-screen') { closeVia('AppSettings'); return; }
-    if (s === 'sources-screen')  { closeVia('Sources');     return; }
     if (s === 'thoughts-screen') { closeVia('Thoughts');    return; }
     // series-screen — and any screen a future module registers.
     goBack();

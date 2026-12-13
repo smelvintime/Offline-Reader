@@ -1134,11 +1134,6 @@
               window.AppSettings.close();
               return;
             }
-            if (screen === 'sources-screen'
-                && window.Sources && typeof window.Sources.close === 'function') {
-              window.Sources.close();
-              return;
-            }
             if (screen === 'thoughts-screen'
                 && window.Thoughts && typeof window.Thoughts.close === 'function') {
               window.Thoughts.close();

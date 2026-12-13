@@ -178,7 +178,6 @@
     book:   '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
     image:  '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
     down:   '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
-    check:  '<polyline points="20 6 9 17 4 12"/>',
     play:   '<polygon points="5 3 19 12 5 21 5 3" fill="currentColor" stroke="none"/>',
     plus:   '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
     trash:  '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
@@ -1997,41 +1996,36 @@
       openChapter(s, ch, { resume: (seriesProgress && seriesProgress.chapterId === ch.id) ? seriesProgress : null });
     });
 
-    const dl = el('button', 'cat-ch-dl');
-    dl.type = 'button';
-    const cached = cachedIds.has(ch.id);
-    dl.classList.toggle('cached', cached);
-    dl.setAttribute('aria-label', (cached ? 'Saved offline: ' : 'Download for offline: ') + chapterName(ch));
-    dl.appendChild(icon(cached ? 'check' : 'down', 14));
-    dl.addEventListener('click', function (e) {
-      e.stopPropagation();
-      downloadChapter(s, ch, dl);
-    });
-
     row.appendChild(main);
-    row.appendChild(dl);
+    if (!cachedIds.has(ch.id)) {
+      const dl = el('button', 'cat-ch-dl');
+      dl.type = 'button';
+      dl.setAttribute('aria-label', 'Download for offline: ' + chapterName(ch));
+      dl.appendChild(icon('down', 14));
+      dl.addEventListener('click', function (e) {
+        e.stopPropagation();
+        downloadChapter(s, ch, dl);
+      });
+      row.appendChild(dl);
+    }
     return row;
   }
 
   // ── Offline download ─────────────────────────────────────────────────────
 
   async function downloadChapter(s, ch, btn) {
-    if (cachedIds.has(ch.id)) { toast(chapterName(ch) + ' is already saved.'); return; }
-    if (btn) { btn.classList.add('busy'); btn.disabled = true; }
+    if (cachedIds.has(ch.id)) { btn.remove(); return; }
+    btn.classList.add('busy');
+    btn.disabled = true;
     try {
       await resolveChapterContent(s, ch);
       cachedIds.add(ch.id);
-      if (btn) {
-        btn.textContent = '';
-        btn.appendChild(icon('check', 14));
-        btn.classList.add('cached');
-        btn.setAttribute('aria-label', 'Saved offline: ' + chapterName(ch));
-      }
+      btn.remove();
       renderStats(s);
     } catch (err) {
+      btn.classList.remove('busy');
+      btn.disabled = false;
       toast(errorText(err));
-    } finally {
-      if (btn) { btn.classList.remove('busy'); btn.disabled = false; }
     }
   }
 

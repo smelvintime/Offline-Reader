@@ -98,15 +98,92 @@
       assertEq(document.querySelector('.ob-swatch[data-value="nord"]').getAttribute('aria-pressed'), 'true', 'swatch shows pressed');
       click('.ob-next');
       await turned(2);
-      assert(!document.querySelector('.ob-choice[data-value="animated"]'), 'there is no page-turns step');
-      assert(document.querySelector('svg.ob-mock'), 'page 3 shows the home mock');
-      assert(/My Library/.test(document.querySelector('.ob-copy').textContent), 'page 3 copy names the My Library tab');
-      assert(/Add series/.test(document.querySelector('.ob-copy').textContent), 'page 3 copy names Add series');
+
+      // Page 3: reading mode.
+      assertEq(document.querySelector('.ob-h').textContent, 'How do you like to read?', 'page 3 heading');
+      assertEq(document.querySelectorAll('.ob-choice[data-value]').length, 3, 'three reading modes');
+      assertEq(document.querySelector('.ob-choice[data-value="paged"]').getAttribute('aria-pressed'), 'true', 'paged is the default selection');
+      for (const [v, t] of [['chapter', 'Scroll'], ['infinite', 'Endless'], ['paged', 'Paged']]) {
+        const b = document.querySelector('.ob-choice[data-value="' + v + '"]');
+        assert(b.textContent.indexOf(t) === 0, v + ' is labelled ' + t);
+        b.click();
+        assertEq(Store.prefs.get('novel.mode', null), v, 'mode ' + v + ' writes novel.mode');
+        assertEq(b.getAttribute('aria-pressed'), 'true', v + ' shows pressed');
+      }
+      Store.prefs.set('novel.mode', 'infinite');
+      click('.ob-back'); await turned(1);
+      click('.ob-next'); await turned(2);
+      assertEq(document.querySelector('.ob-choice[data-value="infinite"]').getAttribute('aria-pressed'), 'true', 'stored mode is preselected');
+      click('.ob-next');
+      await turned(3);
+
+      // Page 4: typeface, size, two-page sample.
+      assertEq(document.querySelector('.ob-h').textContent, 'Pick a typeface and size.', 'page 4 heading');
+      const sample = () => document.querySelector('.ob-sp');
+      const ff = () => getComputedStyle(sample()).fontFamily;
+      const fs = () => parseFloat(getComputedStyle(sample()).fontSize);
+      assertEq(document.querySelectorAll('.ob-face').length, 6, 'six typefaces');
+      assertEq(document.querySelector('.ob-face[data-value="serif"]').getAttribute('aria-pressed'), 'true', 'serif is the default');
+      assertEq(fs(), 19, 'default size is 19');
+      const seen = new Set();
+      for (const v of ['serif', 'sans', 'mono', 'literata', 'atkinson', 'dyslexic']) {
+        document.querySelector('.ob-face[data-value="' + v + '"]').click();
+        assertEq(Store.prefs.get('novel.fontFamily', null), v, 'typeface ' + v + ' writes novel.fontFamily');
+        seen.add(ff());
+      }
+      assertEq(seen.size, 6, 'each typeface gives the sample a different font-family');
+      assert(/OpenDyslexic/.test(ff()), 'dyslexic sample uses OpenDyslexic');
+      document.querySelector('.ob-face[data-value="serif"]').click();
+      const inc = document.querySelector('.ob-size-inc'), dec = document.querySelector('.ob-size-dec');
+      inc.click();
+      assertEq(Store.prefs.get('novel.fontSize', null), 20, 'A+ writes novel.fontSize');
+      assertEq(fs(), 20, 'A+ grows the sample');
+      dec.click(); dec.click();
+      assertEq(Store.prefs.get('novel.fontSize', null), 18, 'A- writes novel.fontSize');
+      assertEq(fs(), 18, 'A- shrinks the sample');
+      for (let i = 0; i < 30; i++) dec.click();
+      assertEq(Store.prefs.get('novel.fontSize', null), 14, 'size clamps at 14');
+      assertEq(dec.disabled, true, 'A- disabled at the minimum');
+      for (let i = 0; i < 40; i++) inc.click();
+      assertEq(Store.prefs.get('novel.fontSize', null), 32, 'size clamps at 32');
+      assertEq(fs(), 32, 'sample at 32');
+      assertEq(inc.disabled, true, 'A+ disabled at the maximum');
+      for (let i = 0; i < 13; i++) dec.click();
+      assertEq(fs(), 19, 'back to 19');
+
+      assertEq(document.querySelectorAll('.ob-sp').length, 2, 'the sample has two pages');
+      assert(document.querySelector('.ob-sp-h'), 'page 1 has a chapter heading');
+      const strip = document.querySelector('.ob-strip');
+      const dots = document.querySelectorAll('.ob-dot');
+      assertEq(dots.length, 2, 'two page dots');
+      assertEq(dots[0].getAttribute('aria-current'), 'true', 'page 1 is current');
+      dots[1].click();
+      await until(() => dots[1].getAttribute('aria-current') === 'true');
+      assertEq(dots[1].getAttribute('aria-current'), 'true', 'dot 2 goes to page 2');
+      await until(() => strip.scrollLeft >= strip.clientWidth - 2);
+      assert(strip.scrollLeft >= strip.clientWidth - 2, 'the strip scrolled to page 2');
+      dots[0].click();
+      await until(() => strip.scrollLeft < 2);
+      assert(strip.scrollLeft < 2, 'dot 1 scrolls back');
+      assertEq(dots[0].getAttribute('aria-current'), 'true', 'page 1 current again');
+      strip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      await until(() => strip.scrollLeft >= strip.clientWidth - 2);
+      assert(strip.scrollLeft >= strip.clientWidth - 2, 'ArrowRight turns to page 2');
+      strip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      await until(() => strip.scrollLeft < 2);
+      assert(strip.scrollLeft < 2, 'ArrowLeft turns back');
+      assertEq(document.querySelector('.ob-root').scrollWidth <= window.innerWidth, true, 'no horizontal overflow');
+
+      click('.ob-next');
+      await turned(4);
+      assert(document.querySelector('svg.ob-mock'), 'page 5 shows the home mock');
+      assert(/My Library/.test(document.querySelector('.ob-copy').textContent), 'page 5 copy names the My Library tab');
+      assert(/Add series/.test(document.querySelector('.ob-copy').textContent), 'page 5 copy names Add series');
       assertEq(document.querySelector('.ob-stage'), null, 'no opening animation stage');
       click('.ob-back');
-      await turned(1);
-      click('.ob-next'); await turned(2);
-      click('.ob-next'); await turned(3);
+      await turned(3);
+      click('.ob-next'); await turned(4);
+      click('.ob-next'); await turned(5);
       assertEq(document.querySelector('.ob-next').textContent, 'Start reading', 'last page button');
       assert(!/—/.test(root().textContent), 'no em dashes in the copy');
       click('.ob-next');

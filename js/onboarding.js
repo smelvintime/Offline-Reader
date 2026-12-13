@@ -10,7 +10,8 @@
 //                        already has an `app.focus`
 //   Onboarding.maybeOffer()  open() unless done; settings.js's first-run hook
 //
-// Prefs written: app.focus, app.theme, app.onboarded.
+// Prefs written: app.focus, app.theme, novel.mode, novel.fontFamily,
+// novel.fontSize, app.onboarded.
 // Load order: after settings.js (it reads window.AppSettings at call time),
 // before catalogue.js. Everything is built with createElement and textContent;
 // the only markup strings are the static SVG constants below.
@@ -24,7 +25,7 @@
   // Retired: the opening book, the closing book and the page turns. Flip to
   // true to bring them back (the stage, keyframes and turn classes are intact).
   const ANIMATE = false;
-  const STEPS = 4;
+  const STEPS = 6;
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
   const DIAMOND = '<path d="M12 2 L22 12 L12 22 L2 12 Z"/>';
@@ -245,6 +246,185 @@
     return main;
   }
 
+
+  // ── Reading mode and typeface ─────────────────────────────────────────────
+  // Values and bounds mirror js/novel-reader.js (MODES, FONTS, FONT_MIN/MAX,
+  // DEFAULTS). The comic reader keeps its mode per series, with no shared
+  // pref, so only the novel keys are written.
+
+  const MODE_CHOICES = [
+    ['paged', 'Paged', 'Turn pages like a book',
+      '<svg viewBox="0 0 32 24" aria-hidden="true"><rect x="3" y="3" width="11" height="18" rx="1.5"/><rect x="18" y="3" width="11" height="18" rx="1.5"/></svg>'],
+    ['chapter', 'Scroll', 'One chapter at a time, scroll down',
+      '<svg viewBox="0 0 32 24" aria-hidden="true"><rect x="9" y="2" width="14" height="20" rx="1.5"/><path d="M16 8 V16 M13 13 L16 16 L19 13"/></svg>'],
+    ['infinite', 'Endless', 'Chapters flow into each other',
+      '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M9 8 V4.5 A1.5 1.5 0 0 1 10.5 3 H21.5 A1.5 1.5 0 0 1 23 4.5 V8 M9 11 H23 M9 16 H23 M9 21 H23 M9 13.5 V19.5 M23 13.5 V19.5"/></svg>'],
+  ];
+  const MODE_VALUES = MODE_CHOICES.map(function (c) { return c[0]; });
+
+  function pageMode() {
+    const main = el('div', 'ob-main');
+    main.appendChild(head('How do you like to read?'));
+    main.appendChild(ornament());
+    main.appendChild(el('p', 'ob-lede', 'This is how novels open. You can change it while reading.'));
+    const list = el('div', 'ob-choices');
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-label', 'Reading mode');
+    let cur = prefGet('novel.mode', 'paged');
+    if (MODE_VALUES.indexOf(cur) === -1) cur = 'paged';
+    const buttons = MODE_CHOICES.map(function (c) {
+      const b = choiceBtn(c[1], c[2]);
+      b.dataset.value = c[0];
+      b.appendChild(svgFrom(c[3], 'ob-pic'));
+      b.addEventListener('click', function () { cur = c[0]; prefSet('novel.mode', cur); sync(); });
+      list.appendChild(b);
+      return b;
+    });
+    function sync() {
+      buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.value === cur)); });
+    }
+    sync();
+    main.appendChild(list);
+    return main;
+  }
+
+  const FONT_CHOICES = [
+    ['serif', 'Serif'], ['sans', 'Sans'], ['mono', 'Mono'],
+    ['literata', 'Literata'], ['atkinson', 'Atkinson Hyperlegible'], ['dyslexic', 'OpenDyslexic'],
+  ];
+  const FONT_DEFAULT = 'serif';
+  const SIZE_MIN = 14, SIZE_MAX = 32, SIZE_DEFAULT = 19;
+
+  // Original text, two pages. Page 1 opens with a chapter heading.
+  const SAMPLE = [
+    { h: 'Chapter One: The Lamp at Harrow Quay', p: [
+      'The ferry came in late that evening, riding low on a grey tide, and only three of us stepped onto the quay. A lamp hung from an iron arm above the ticket hut, swaying a little, though I could feel no wind.',
+      'Mara was the last off. She stood a moment with her bag against her chest and looked up at the lamp as if it had spoken to her. Then she laughed, short and embarrassed, and asked me which way to the inn.',
+      'I pointed along the wall. The cobbles shone wet, and somewhere behind the warehouses a bell rang the hour twice, as it always did when it had forgotten itself.',
+    ] },
+    { h: null, p: [
+      'The inn kept its fire burning all year, and its keeper kept a ledger no one else was allowed to read. He wrote our names in it without looking up, then slid two keys across the counter with a nod that meant supper was over.',
+      'Upstairs, the room smelled of cedar and old rain. Mara set her bag on the bed, opened the shutters, and leaned out into the dark. Far down the harbour, a single light answered the lamp on the quay.',
+      '"Someone is waiting for us," she said. I did not argue. In my experience, the people who wait at the end of a long road are rarely the ones who sent for you, but they are almost always the ones who know why.',
+    ] },
+  ];
+
+  function pageType() {
+    const main = el('div', 'ob-main ob-main-type');
+    main.appendChild(head('Pick a typeface and size.'));
+    main.appendChild(ornament());
+
+    let face = prefGet('novel.fontFamily', FONT_DEFAULT);
+    if (!FONT_CHOICES.some(function (c) { return c[0] === face; })) face = FONT_DEFAULT;
+    let size = Math.round(Number(prefGet('novel.fontSize', SIZE_DEFAULT)));
+    if (!isFinite(size)) size = SIZE_DEFAULT;
+    size = Math.min(SIZE_MAX, Math.max(SIZE_MIN, size));
+
+    const faces = el('div', 'ob-faces');
+    faces.setAttribute('role', 'group');
+    faces.setAttribute('aria-label', 'Typeface');
+    const faceBtns = FONT_CHOICES.map(function (c) {
+      const b = el('button', 'ob-face', c[1]);
+      b.type = 'button';
+      b.dataset.value = c[0];
+      b.dataset.font = c[0];
+      b.addEventListener('click', function () { face = c[0]; prefSet('novel.fontFamily', face); sync(); });
+      faces.appendChild(b);
+      return b;
+    });
+    main.appendChild(faces);
+
+    const stepper = el('div', 'ob-size');
+    stepper.setAttribute('role', 'group');
+    stepper.setAttribute('aria-label', 'Text size');
+    const dec = el('button', 'ob-size-btn ob-size-dec', 'A-');
+    const inc = el('button', 'ob-size-btn ob-size-inc', 'A+');
+    dec.type = 'button'; inc.type = 'button';
+    dec.setAttribute('aria-label', 'Smaller text');
+    inc.setAttribute('aria-label', 'Larger text');
+    const readout = el('span', 'ob-size-val');
+    readout.setAttribute('aria-live', 'polite');
+    function bump(d) {
+      size = Math.min(SIZE_MAX, Math.max(SIZE_MIN, size + d));
+      prefSet('novel.fontSize', size);
+      sync();
+    }
+    dec.addEventListener('click', function () { bump(-1); });
+    inc.addEventListener('click', function () { bump(1); });
+    stepper.appendChild(dec); stepper.appendChild(readout); stepper.appendChild(inc);
+    main.appendChild(stepper);
+
+    // The sample: a scroll-snap strip of two pages.
+    const sample = el('div', 'ob-sample');
+    sample.dataset.font = face;
+    const strip = el('div', 'ob-strip');
+    strip.tabIndex = 0;
+    strip.setAttribute('role', 'group');
+    strip.setAttribute('aria-roledescription', 'carousel');
+    strip.setAttribute('aria-label', 'Sample pages. Swipe or use the arrow keys.');
+    const pages = SAMPLE.map(function (pg, i) {
+      const d = el('div', 'ob-sp');
+      d.dataset.index = String(i);
+      d.setAttribute('role', 'group');
+      d.setAttribute('aria-label', 'Page ' + (i + 1) + ' of ' + SAMPLE.length);
+      if (pg.h) d.appendChild(el('h2', 'ob-sp-h', pg.h));
+      pg.p.forEach(function (t) { d.appendChild(el('p', 'ob-sp-p', t)); });
+      strip.appendChild(d);
+      return d;
+    });
+    sample.appendChild(strip);
+    main.appendChild(sample);
+
+    const dots = el('div', 'ob-dots');
+    dots.setAttribute('role', 'group');
+    dots.setAttribute('aria-label', 'Sample page');
+    const dotBtns = SAMPLE.map(function (_, i) {
+      const b = el('button', 'ob-dot');
+      b.type = 'button';
+      b.dataset.index = String(i);
+      b.setAttribute('aria-label', 'Page ' + (i + 1) + ' of ' + SAMPLE.length);
+      b.appendChild(el('span', 'ob-dot-n', (i + 1) + ' / ' + SAMPLE.length));
+      b.addEventListener('click', function () { show(i); });
+      dots.appendChild(b);
+      return b;
+    });
+    main.appendChild(dots);
+
+    let idx = 0;
+    function mark(i) {
+      idx = i;
+      dotBtns.forEach(function (b, j) { b.setAttribute('aria-current', j === i ? 'true' : 'false'); });
+    }
+    function show(i) {
+      i = Math.min(SAMPLE.length - 1, Math.max(0, i));
+      mark(i);
+      const x = pages[i].offsetLeft - strip.offsetLeft;
+      try { strip.scrollTo({ left: x, behavior: reducedMotion() ? 'auto' : 'smooth' }); }
+      catch (e) { strip.scrollLeft = x; }
+    }
+    strip.addEventListener('scroll', function () {
+      const w = strip.clientWidth || 1;
+      const i = Math.min(SAMPLE.length - 1, Math.max(0, Math.round(strip.scrollLeft / w)));
+      if (i !== idx) mark(i);
+    }, { passive: true });
+    strip.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); show(idx + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); show(idx - 1); }
+    });
+
+    function sync() {
+      sample.dataset.font = face;
+      sample.style.setProperty('--ob-fs', size + 'px');
+      faceBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.value === face)); });
+      readout.textContent = size + ' px';
+      dec.disabled = size <= SIZE_MIN;
+      inc.disabled = size >= SIZE_MAX;
+    }
+    sync();
+    mark(0);
+    return main;
+  }
+
   // A simplified drawing of the home screen, showing the real two-step path to
   // importing: the My Library tab (step 1; on a phone it sits past the edge of
   // the tab row), then the accent "+ Add series" button that only that tab's
@@ -313,7 +493,7 @@
   }
 
   // pageTurns is retired with the animations; it stays defined for a revisit.
-  const BUILDERS = [pageFocus, pageTheme, pageAdd, pageDone];
+  const BUILDERS = [pageFocus, pageTheme, pageMode, pageType, pageAdd, pageDone];
 
   function buildPage(n) {
     const page = el('section', 'ob-page');

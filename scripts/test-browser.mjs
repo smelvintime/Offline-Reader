@@ -39,7 +39,7 @@ function layoutResult(assertions) {
 
 async function checkLayout(page, suite, viewport) {
   if (suite === 'catalogue') {
-    // The web build boots to the offline reader; the check shows home itself.
+    // Web and native both boot to home; showScreen below is a belt and braces.
     await page.waitForSelector('#home-screen', { state: 'attached' });
     return page.evaluate(({ desktop }) => {
       if (typeof window.showScreen === 'function') window.showScreen('home-screen');

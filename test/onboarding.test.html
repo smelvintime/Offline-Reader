@@ -184,6 +184,22 @@
       await turned(3);
       click('.ob-next'); await turned(4);
       click('.ob-next'); await turned(5);
+
+      // Page 6: put it on the home screen (the test page is not installed).
+      assert(/home screen/i.test(document.querySelector('.ob-h').textContent), 'page 6 is the install page');
+      const osBtns = [...document.querySelectorAll('.ob-os .ob-choice')];
+      assertEq(osBtns.map(b => b.textContent.trim()).join(','), 'iPhone,Android', 'iPhone and Android choices');
+      const steps = () => document.querySelector('.ob-install-steps').textContent;
+      osBtns[0].click();
+      assert(/Safari/.test(steps()) && /Add to Home Screen/.test(steps()), 'iPhone steps name Safari and Add to Home Screen');
+      assert(document.querySelector('.ob-install-panel svg.ob-mock-install'), 'iPhone steps come with a drawing');
+      osBtns[1].click();
+      assertEq(osBtns[1].getAttribute('aria-pressed'), 'true', 'Android is selected');
+      assert(/Chrome/.test(steps()) && /Install/.test(steps()), 'Android steps name Chrome and Install');
+      assertEq(document.querySelectorAll('.ob-install-steps li').length, 3, 'three steps');
+      assertEq(document.querySelector('.ob-install-now'), null, 'no Install now button without a browser prompt');
+
+      click('.ob-next'); await turned(6);
       assertEq(document.querySelector('.ob-next').textContent, 'Start reading', 'last page button');
       assert(!/—/.test(root().textContent), 'no em dashes in the copy');
       click('.ob-next');

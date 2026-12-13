@@ -10,6 +10,8 @@
 //                        already has an `app.focus`
 //   Onboarding.maybeOffer()  open() unless done; settings.js's first-run hook
 //
+// Install page: shown unless already running as an app (native or home
+// screen); detects iPhone vs Android, and offers Chrome's install prompt.
 // Prefs written: app.focus, app.theme, novel.mode, novel.fontFamily,
 // novel.fontSize, app.onboarded.
 // Load order: after settings.js (it reads window.AppSettings at call time),
@@ -25,7 +27,8 @@
   // Retired: the opening book, the closing book and the page turns. Flip to
   // true to bring them back (the stage, keyframes and turn classes are intact).
   const ANIMATE = false;
-  const STEPS = 6;
+  // Recomputed in open(): the install page is left out inside the installed app.
+  let STEPS = 6;
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
   const DIAMOND = '<path d="M12 2 L22 12 L12 22 L2 12 Z"/>';
@@ -488,6 +491,199 @@
     return main;
   }
 
+  // ── Install (add to home screen) ──────────────────────────────────────────
+
+  // Chrome / Edge on Android and desktop hand us a real install prompt. Keep
+  // it so the install page can offer a one-tap button.
+  let installPrompt = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    installPrompt = e;
+  });
+  window.addEventListener('appinstalled', function () { installPrompt = null; });
+
+  function installOS() {
+    const ua = navigator.userAgent || '';
+    // iPadOS reports itself as a Mac; the touch points give it away.
+    if (/iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/Android/i.test(ua)) return 'android';
+    return 'desktop';
+  }
+
+  // Already running as an app: the native build, or a home-screen install.
+  function alreadyInstalled() {
+    if (window.Platform && window.Platform.isNative) return true;
+    try { if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true; }
+    catch (e) { /* old engines */ }
+    return navigator.standalone === true;
+  }
+
+  // Ring + numbered badge, the same marks as the home-screen mock.
+  function ringMarks(rings) {
+    return '<g fill="none" stroke="var(--accent)" stroke-width="2">' +
+      rings.map(function (r) { return '<rect x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '" rx="' + (r[4] || 10) + '"/>'; }).join('') +
+      '</g><g font-size="9" font-weight="700" text-anchor="middle">' +
+      rings.map(function (r, i) { return '<circle cx="' + r[0] + '" cy="' + r[1] + '" r="8" fill="var(--accent)"/><text x="' + r[0] + '" y="' + (r[1] + 3.2) + '" fill="var(--bg)">' + (i + 1) + '</text>'; }).join('') +
+      '</g>';
+  }
+
+  const LOGO_MINI = function (x, y, scale) {
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + scale + ')" fill="var(--accent)">' +
+      '<path d="M256 112 L400 256 L256 400 L112 256 Z" opacity="0.8"/>' +
+      '<path d="M256 144 L368 256 L256 368 L144 256 Z" fill="var(--bg)"/>' +
+      '<path d="M256 176 L336 256 L256 336 L176 256 Z"/></g>';
+  };
+
+  // Page content lines inside a phone screen.
+  function phoneLines(x, y, n) {
+    let out = '<g fill="var(--muted)" fill-opacity="0.35">';
+    const widths = [96, 110, 84, 104, 70, 100, 90];
+    for (let i = 0; i < n; i++) out += '<rect x="' + x + '" y="' + (y + i * 13) + '" width="' + widths[i % widths.length] + '" height="5" rx="2.5"/>';
+    return out + '</g>';
+  }
+
+  // iPhone: Safari's Share button, then "Add to Home Screen" in the sheet.
+  const MOCK_IOS = [
+    '<svg class="ob-mock ob-mock-install" viewBox="0 0 320 210" role="img" aria-label="iPhone Safari: step 1, the Share button at the bottom; step 2, Add to Home Screen in the share sheet">',
+    // phone
+    '<rect x="8.5" y="4.5" width="140" height="201" rx="20" fill="var(--bg)" stroke="var(--border)"/>',
+    '<rect x="58" y="12" width="40" height="9" rx="4.5" fill="var(--text)" fill-opacity="0.85"/>',
+    LOGO_MINI(20, 30, 0.045),
+    '<rect x="46" y="38" width="60" height="6" rx="3" fill="var(--text)" fill-opacity="0.45"/>',
+    phoneLines(22, 62, 6),
+    // address bar + toolbar
+    '<rect x="20" y="148" width="116" height="18" rx="9" fill="var(--text)" fill-opacity="0.08"/>',
+    '<rect x="52" y="154.5" width="52" height="5" rx="2.5" fill="var(--muted)" fill-opacity="0.6"/>',
+    '<g stroke="var(--text)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.8">',
+    '<path d="M30 180 L25 185 L30 190"/>',
+    '<path d="M50 180 L55 185 L50 190" opacity="0.4"/>',
+    // share: square with an up arrow
+    '<path d="M73 181 H70 V193 H86 V181 H83"/><path d="M78 176 V187 M74 180 L78 176 L82 180"/>',
+    '<path d="M100 178 h9 a2 2 0 0 1 2 2 v11 a2 2 0 0 1 -2 2 h-9 z M105 178 v15"/>',
+    '<rect x="123" y="179" width="12" height="12" rx="2.5"/>',
+    '</g>',
+    // arrow between panels
+    '<path d="M156 105 L164 105 M160 101 L164 105 L160 109" stroke="var(--muted)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    // share sheet
+    '<rect x="172.5" y="40.5" width="139" height="165" rx="16" fill="var(--text)" fill-opacity="0.06" stroke="var(--border)"/>',
+    '<rect x="226" y="47" width="32" height="4" rx="2" fill="var(--muted)" fill-opacity="0.5"/>',
+    '<g font-size="9.5" fill="var(--text)">',
+    '<rect x="182" y="60" width="120" height="26" rx="8" fill="var(--bg)"/><text x="192" y="76.5">Copy</text>',
+    '<rect x="182" y="90" width="120" height="26" rx="8" fill="var(--bg)"/><text x="192" y="106.5">Add to Reading List</text>',
+    '<rect x="182" y="120" width="120" height="26" rx="8" fill="var(--bg)"/><text x="192" y="136.5" font-weight="700" font-size="9">Add to Home Screen</text>',
+    '<rect x="182" y="150" width="120" height="26" rx="8" fill="var(--bg)"/><text x="192" y="166.5">Find on Page</text>',
+    '</g>',
+    '<g stroke="var(--text)" stroke-width="1.4" fill="none" stroke-linecap="round" opacity="0.8">',
+    '<rect x="288" y="127.5" width="10" height="10" rx="2.5"/><path d="M293 130 v5 M290.5 132.5 h5"/></g>',
+    ringMarks([[64, 172, 28, 26], [178, 116, 128, 34]]),
+    '</svg>',
+  ].join('');
+
+  // Android: Chrome's three-dot menu, then "Add to Home screen" / "Install app".
+  const MOCK_ANDROID = [
+    '<svg class="ob-mock ob-mock-install" viewBox="0 0 320 210" role="img" aria-label="Android Chrome: step 1, the three-dot menu at the top right; step 2, Add to Home screen or Install app">',
+    '<rect x="8.5" y="4.5" width="140" height="201" rx="20" fill="var(--bg)" stroke="var(--border)"/>',
+    '<circle cx="78" cy="13" r="3" fill="var(--text)" fill-opacity="0.85"/>',
+    // address bar with the menu
+    '<rect x="18" y="24" width="98" height="20" rx="10" fill="var(--text)" fill-opacity="0.08"/>',
+    '<rect x="30" y="31.5" width="56" height="5" rx="2.5" fill="var(--muted)" fill-opacity="0.6"/>',
+    '<g fill="var(--text)" fill-opacity="0.85"><circle cx="133" cy="28" r="1.8"/><circle cx="133" cy="34" r="1.8"/><circle cx="133" cy="40" r="1.8"/></g>',
+    LOGO_MINI(20, 54, 0.045),
+    '<rect x="46" y="62" width="60" height="6" rx="3" fill="var(--text)" fill-opacity="0.45"/>',
+    phoneLines(22, 88, 7),
+    '<rect x="56" y="194" width="44" height="4" rx="2" fill="var(--text)" fill-opacity="0.35"/>',
+    '<path d="M156 105 L164 105 M160 101 L164 105 L160 109" stroke="var(--muted)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    // menu
+    '<rect x="172.5" y="14.5" width="139" height="184" rx="14" fill="var(--bg)" stroke="var(--border)"/>',
+    '<g font-size="9.5" fill="var(--text)">',
+    '<text x="186" y="40">New tab</text>',
+    '<text x="186" y="66">History</text>',
+    '<text x="186" y="92">Downloads</text>',
+    '<text x="186" y="118">Bookmarks</text>',
+    '<text x="200" y="148" font-weight="700">Add to Home screen</text>',
+    '<text x="186" y="182">Settings</text>',
+    '</g>',
+    '<g stroke="var(--text)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.8">',
+    '<rect x="186" y="139" width="8" height="13" rx="1.8"/><path d="M190 142.5 v5 M187.5 145 h5"/></g>',
+    ringMarks([[125, 21, 16, 26, 8], [180, 130, 126, 28]]),
+    '</svg>',
+  ].join('');
+
+  const INSTALL_STEPS = {
+    ios: [
+      ['Open this page in ', 'Safari', ' and tap ', 'Share', ' (the square with an arrow). On newer iPhones it sits inside the ', '•••', ' menu.'],
+      ['Scroll down and tap ', 'Add to Home Screen', '.'],
+      ['Tap ', 'Add', '. The diamond icon lands on your home screen.'],
+    ],
+    android: [
+      ['In ', 'Chrome', ', tap the ', '⋮', ' menu at the top right.'],
+      ['Tap ', 'Add to Home screen', ' (some phones say ', 'Install app', ').'],
+      ['Tap ', 'Install', '. The diamond icon lands on your home screen.'],
+    ],
+  };
+
+  function stepsList(os) {
+    const ol = el('ol', 'ob-install-steps');
+    INSTALL_STEPS[os].forEach(function (parts) {
+      const li = el('li');
+      // Odd parts are the words to look for on screen.
+      parts.forEach(function (t, i) { li.appendChild(i % 2 ? el('strong', null, t) : document.createTextNode(t)); });
+      ol.appendChild(li);
+    });
+    return ol;
+  }
+
+  function pageInstall() {
+    const main = el('div', 'ob-main ob-main-install');
+    main.appendChild(head('Put it on your home screen.'));
+    main.appendChild(ornament());
+    const detected = installOS();
+    main.appendChild(el('p', 'ob-lede', detected === 'desktop'
+      ? 'On your phone, open this site and follow these steps. It then opens full screen like an app and keeps your library offline.'
+      : 'It then opens full screen like an app, with its own icon, and keeps your library offline.'));
+
+    if (installPrompt) {
+      const now = el('button', 'ob-btn ob-install-now', 'Install now');
+      now.type = 'button';
+      now.addEventListener('click', function () {
+        const p = installPrompt;
+        if (!p) return;
+        installPrompt = null;
+        try {
+          p.prompt();
+          Promise.resolve(p.userChoice).then(function (c) {
+            if (c && c.outcome === 'accepted') now.textContent = 'Installed';
+            now.disabled = true;
+          }, function () {});
+        } catch (e) { now.disabled = true; }
+      });
+      main.appendChild(now);
+    }
+
+    let os = detected === 'android' ? 'android' : 'ios';
+    const seg = el('div', 'ob-seg ob-os');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', 'Phone');
+    const panel = el('div', 'ob-install-panel');
+    const buttons = [['ios', 'iPhone'], ['android', 'Android']].map(function (c) {
+      const b = choiceBtn(c[1]);
+      b.dataset.value = c[0];
+      b.addEventListener('click', function () { os = c[0]; render(); });
+      seg.appendChild(b);
+      return b;
+    });
+    function render() {
+      buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.value === os)); });
+      panel.textContent = '';
+      panel.appendChild(svgFrom(os === 'ios' ? MOCK_IOS : MOCK_ANDROID));
+      panel.appendChild(stepsList(os));
+    }
+    main.appendChild(seg);
+    main.appendChild(panel);
+    render();
+    return main;
+  }
+
   function pageDone() {
     const main = el('div', 'ob-main');
     main.appendChild(head('You’re set.'));
@@ -497,7 +693,14 @@
   }
 
   // pageTurns is retired with the animations; it stays defined for a revisit.
-  const BUILDERS = [pageFocus, pageTheme, pageMode, pageType, pageAdd, pageDone];
+  const ALL_BUILDERS = [pageFocus, pageTheme, pageMode, pageType, pageAdd, pageInstall, pageDone];
+  let BUILDERS = ALL_BUILDERS;
+  function planSteps() {
+    BUILDERS = alreadyInstalled()
+      ? ALL_BUILDERS.filter(function (b) { return b !== pageInstall; })
+      : ALL_BUILDERS;
+    STEPS = BUILDERS.length;
+  }
 
   function buildPage(n) {
     const page = el('section', 'ob-page');
@@ -641,6 +844,7 @@
     if (ui) return;
     lastFocus = document.activeElement;
     const reduced = !ANIMATE || reducedMotion();
+    planSteps();
     step = 0;
     busy = false;
     touched = false;

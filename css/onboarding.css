@@ -517,3 +517,25 @@
 }
 .ob-main-type .ob-strip { flex: 1 1 auto; height: auto; min-height: 0; }
 .ob-main-type .ob-dots { flex: 0 0 auto; }
+
+/* Install page */
+.ob-main-install .ob-lede { margin: 0 0 1rem; }
+.ob-install-now { align-self: center; margin: 0 0 1rem; background: var(--ob-accent); color: var(--ob-bg); }
+.ob-install-now:disabled { opacity: 0.6; }
+.ob-os { margin-bottom: 1rem; }
+.ob-os .ob-choice { min-height: 46px; padding: 0.5rem 0.8rem; }
+.ob-install-panel .ob-mock-install { margin: 0 auto 1rem; max-height: 34vh; }
+.ob-install-steps {
+  margin: 0; padding-left: 1.4rem;
+  font-family: var(--ob-serif); font-size: 1.02rem; line-height: 1.5;
+}
+.ob-install-steps li { margin: 0 0 0.5rem; padding-left: 0.2rem; }
+.ob-install-steps li::marker { color: var(--ob-accent); font-weight: 700; }
+.ob-install-steps strong { font-weight: 700; }
+.ob-main.ob-main-install { padding-top: clamp(0.5rem, 3vh, 3rem); }
+.ob-main-install .ob-orn { margin: 0.7rem 0 0.9rem; }
+.ob-main-install .ob-lede { font-size: 1rem; }
+@media (max-height: 700px) {
+  .ob-install-panel .ob-mock-install { max-height: 26vh; }
+  .ob-install-steps { font-size: 0.95rem; }
+}

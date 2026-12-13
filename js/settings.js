@@ -894,6 +894,14 @@
       function () { return prefGet('reader.pageAnimation', false) === true ? 'on' : 'off'; },
       function (v) { prefSet('reader.pageAnimation', v === 'on'); }));
 
+    view.appendChild(segRow('Reading progress',
+      'Off hides the page, time left and progress bar in the novel reader footer. The chapter list stays one tap away.', [
+        { value: 'on',  label: 'Show' },
+        { value: 'off', label: 'Hide' },
+      ],
+      function () { return prefGet('reader.showProgress', true) === false ? 'off' : 'on'; },
+      function (v) { prefSet('reader.showProgress', v === 'on'); }));
+
     view.appendChild(layoutSection());
 
     if (prepared()) view.appendChild(preparedSection());
@@ -1238,7 +1246,7 @@
       const d = ev && ev.detail;
       const key = d ? d.key : undefined;
       const isApp = typeof key === 'string' && key.indexOf('app.') === 0;
-      if (key !== null && key !== 'home.sections' && key !== 'reader.pageAnimation' && key !== 'voice.enabled' && !isApp) return;
+      if (key !== null && key !== 'home.sections' && key !== 'reader.pageAnimation' && key !== 'reader.showProgress' && key !== 'voice.enabled' && !isApp) return;
       if (key === null || key === 'home.sections' || key === 'app.focus') renderLayoutRows();
       uiSync.forEach(function (fn) {
         try { fn(); } catch (e) {}

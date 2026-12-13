@@ -638,7 +638,19 @@
 .nv-status {
   flex: 1; min-width: 0;
   display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
+  /* A button (opens the chapter picker) that keeps the old readout's look. */
+  appearance: none; -webkit-appearance: none;
+  background: none; border: none; border-radius: 10px; margin: 0;
+  padding: 0.35rem 0.5rem; min-height: 40px; justify-content: center;
+  font: inherit; color: inherit; cursor: pointer;
+  transition: background 0.15s;
 }
+.nv-status:hover { background: var(--nv-surf); }
+.nv-status:active { background: var(--nv-surf-2); }
+/* Progress hidden: the page, time and bar go; the chapter count stays as the
+   picker's target. */
+#novel-screen.nv-progress-off .nv-bar { display: none; }
+#novel-screen.nv-progress-off .nv-status-line { font-size: 0.78rem; }
 .nv-status-line {
   display: flex; align-items: baseline; gap: 0.45rem;
   font-size: 0.74rem; color: var(--nv-muted);
@@ -1058,6 +1070,73 @@ body #novel-screen:not([data-sheet-owner='reader']) > .nv-sheet {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* ── Chapter picker ──────────────────────────────────────────────────────────
+   Proportions, radius and spacing copy the image reader's #cs-modal; colours
+   come from the theme variables so it matches every theme. */
+
+.nv-cs {
+  position: absolute; inset: 0; z-index: 55;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex; flex-direction: column; justify-content: flex-end;
+  transition: opacity 0.3s ease;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+.nv-cs[hidden] { display: flex !important; opacity: 0; pointer-events: none; }
+.nv-cs-modal {
+  width: 100%; max-height: 65vh; max-height: 65dvh;
+  align-self: center; max-width: 40rem;
+  background: var(--nv-bg); color: var(--nv-fg);
+  border-top: 1px solid var(--nv-border);
+  border-radius: 24px 24px 0 0;
+  box-shadow: var(--nv-shadow);
+  display: flex; flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  transform: translateY(0);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.nv-cs[hidden] .nv-cs-modal { transform: translateY(100%); }
+.nv-cs-header {
+  position: relative; flex: 0 0 auto;
+  display: flex; align-items: center;
+  padding: 1.2rem 1.5rem 1rem;
+  border-bottom: 1px solid var(--nv-border);
+}
+.nv-cs-header h3 {
+  font-size: 1.1rem; margin: 0; font-weight: 700; color: var(--nv-fg);
+  width: 100%; text-align: center;
+  padding: 0 2.5rem;   /* clear of the absolutely placed close button */
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.nv-btn.nv-cs-close {
+  position: absolute; right: 1.5rem; top: 50%; transform: translateY(-50%);
+  width: 30px; min-width: 30px; height: 30px; padding: 0; border-radius: 50%;
+  background: var(--nv-surf); border: 1px solid var(--nv-border);
+}
+.nv-btn.nv-cs-close svg { width: 14px; height: 14px; }
+.nv-cs-list {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 0.5rem; -webkit-overflow-scrolling: touch;
+  position: relative;
+}
+.nv-cs-item {
+  display: block; width: 100%; text-align: left;
+  padding: 1rem 1.2rem;
+  background: none; border: none; border-radius: 12px;
+  color: var(--nv-fg); font: inherit; font-size: 0.95rem;
+  cursor: pointer; transition: background 0.2s;
+  /* Long series: rows off screen are not laid out or painted. */
+  content-visibility: auto; contain-intrinsic-size: auto 52px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.nv-cs-item:hover { background: var(--nv-surf); }
+.nv-cs-item:active { background: var(--nv-surf-2); }
+.nv-cs-item.active {
+  color: var(--nv-accent); font-weight: 700;
+  background: color-mix(in srgb, var(--nv-accent) 15%, transparent);
+}
+.nv-cs-item:focus-visible, .nv-status:focus-visible { outline: 2px solid var(--nv-accent); outline-offset: -2px; }
 
 /* ── Desktop: the sheet becomes a docked side panel ───────────────────────── */
 

@@ -44,6 +44,8 @@
   <button onclick="T.testHomeButton().then(T.report)">home button</button>
   <button onclick="T.testDesktopImmersive().then(T.report)">desktop immersive</button>
   <button onclick="T.testPageAnimation().then(T.report)">page animation</button>
+  <button onclick="T.testChapterPicker().then(T.report)">chapter picker</button>
+  <button onclick="T.testShowProgress().then(T.report)">show progress</button>
   <button onclick="T.testColumnGap().then(T.report)">column gap</button>
 </div>
 <div id="log"></div>
@@ -1090,6 +1092,141 @@ const T = {
     ok(doc().classList.contains('nv-animate'), 'a pref change applies live, no reopen');
 
     Store.prefs.set('reader.pageAnimation', false);
+    window.NovelReader.close({ navigate: false });
+    return out;
+  },
+
+  async testChapterPicker() {
+    const out = { passed: 0, failed: 0, lines: [] };
+    const ok = (cond, label, detail) => {
+      out[cond ? 'passed' : 'failed']++;
+      out.lines.push((cond ? 'PASS  ' : 'FAIL  ') + label + (cond || detail == null ? '' : '  — got: ' + detail));
+    };
+    const q = s => document.querySelector('#novel-screen ' + s);
+    const picker = () => q('.nv-cs');
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const key = (k) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+
+    for (const mode of ['paged', 'chapter', 'infinite']) {
+      await this.reset();
+      await this.open(2);
+      this.mode(mode);
+      await wait(60);
+      const tag = '[' + mode + '] ';
+      const btn = q('button.nv-status');
+      ok(!!btn && btn.tagName === 'BUTTON', tag + 'the footer status is a real button');
+      ok(/^Chapter 2 of 6, choose a chapter$/.test(btn.getAttribute('aria-label')), tag + 'it is labelled with position and purpose', btn.getAttribute('aria-label'));
+      ok(picker().hidden, tag + 'the picker starts closed');
+
+      btn.click();
+      ok(!picker().hidden, tag + 'tapping the status opens the picker');
+      ok(q('.nv-cs-header h3').textContent === SERIES.title, tag + 'the header is the series title', q('.nv-cs-header h3').textContent);
+      const items = [...document.querySelectorAll('#novel-screen .nv-cs-item')];
+      ok(items.length === 6, tag + 'one button per chapter', items.length);
+      ok(items.filter(i => i.classList.contains('active')).length === 1 && items[1].classList.contains('active'), tag + 'the current chapter is highlighted');
+      ok(btn.getAttribute('aria-expanded') === 'true', tag + 'aria-expanded follows');
+      ok(q('.nv-viewport').inert && q('.nv-footer').inert, tag + 'the reader behind is inert while it is open');
+
+      key('Escape');
+      ok(picker().hidden, tag + 'Escape closes it');
+      ok(window.NovelReader.isOpen(), tag + 'Escape did not close the book');
+      ok(!q('.nv-footer').inert, tag + 'the reader is live again');
+
+      btn.click();
+      picker().click();
+      ok(picker().hidden, tag + 'tapping the scrim closes it');
+      btn.click();
+      q('.nv-cs-close').click();
+      ok(picker().hidden, tag + 'the X closes it');
+
+      btn.click();
+      document.querySelectorAll('#novel-screen .nv-cs-item')[4].click();
+      ok(picker().hidden, tag + 'choosing a chapter closes the picker');
+      await wait(250);
+      ok(window.NovelReader.state().chapterIndex === 4, tag + "and goes there", window.NovelReader.state().chapterIndex);
+      ok(/Chapter 5 of 6/.test(btn.getAttribute('aria-label')), tag + 'the label follows', btn.getAttribute('aria-label'));
+
+      // One sheet at a time.
+      btn.click();
+      q('[aria-label="Reading settings"]').click();
+      ok(picker().hidden && !q('.nv-sheet').hidden, tag + 'opening Aa closes the picker');
+      btn.inert = false;
+      q('.nv-footer').inert = false;
+      btn.click();
+      ok(q('.nv-sheet').hidden && !picker().hidden, tag + 'opening the picker closes Aa');
+      key('Escape');
+      ok(picker().hidden && q('.nv-sheet').hidden, tag + 'Escape leaves nothing open');
+    }
+
+    // A long series must stay cheap to open.
+    await this.reset();
+    await this.open(1);
+    window.NovelReader.close({ navigate: false });
+    const big = [];
+    for (let i = 0; i < 1500; i++) big.push({ id: 'big' + i, num: i + 1, title: 'Chapter title number ' + (i + 1), wordCount: 100 });
+    await window.NovelReader.open({
+      series: Object.assign({}, SERIES, { id: 'big-series', chapters: big }),
+      chapter: big[749], blocks: CHAPTERS[0].blocks, resume: null,
+    });
+    const t0 = performance.now();
+    q('button.nv-status').click();
+    const t1 = performance.now();
+    const rows = document.querySelectorAll('#novel-screen .nv-cs-item');
+    ok(rows.length === 1500, 'a 1500 chapter list builds', rows.length);
+    out.lines.push('INFO  1500 rows open in ' + Math.round(t1 - t0) + ' ms');
+    ok(t1 - t0 < 400, '1500 chapters open quickly', Math.round(t1 - t0) + ' ms');
+    const act = q('.nv-cs-item.active');
+    const lr = q('.nv-cs-list').getBoundingClientRect(), ar = act.getBoundingClientRect();
+    ok(act.dataset.i === '749' && ar.top >= lr.top - 1 && ar.bottom <= lr.bottom + 1, 'the current chapter is scrolled into view', ar.top + ' in ' + lr.top + '..' + lr.bottom);
+    ok(Math.abs((ar.top + ar.bottom) / 2 - (lr.top + lr.bottom) / 2) < 40, 'and roughly centred', Math.round((ar.top + ar.bottom) / 2 - (lr.top + lr.bottom) / 2));
+    key('Escape');
+
+    window.NovelReader.close({ navigate: false });
+    return out;
+  },
+
+  async testShowProgress() {
+    const out = { passed: 0, failed: 0, lines: [] };
+    const ok = (cond, label, detail) => {
+      out[cond ? 'passed' : 'failed']++;
+      out.lines.push((cond ? 'PASS  ' : 'FAIL  ') + label + (cond || detail == null ? '' : '  — got: ' + detail));
+    };
+    const q = s => document.querySelector('#novel-screen ' + s);
+    const toggle = () => [...document.querySelectorAll('#novel-screen .nv-toggle')]
+      .find(b => /Show progress/.test(b.textContent));
+    const visible = el => !!el && el.getClientRects().length > 0;
+
+    await this.reset();
+    await this.open(1);
+    this.mode('paged');
+    ok(Store.prefs.get('reader.showProgress', true) === true, 'progress is shown by default');
+    ok(visible(q('.nv-bar')) && /min|Finished/.test(q('.nv-status-line').textContent), 'the bar and the readout show');
+    ok(!!toggle() && toggle().getAttribute('aria-pressed') === 'true', 'the sheet shows the switch on');
+
+    toggle().click();
+    ok(Store.prefs.get('reader.showProgress', true) === false, 'the switch writes the app pref');
+    ok(toggle().getAttribute('aria-pressed') === 'false', 'the switch reads as off');
+    ok(!visible(q('.nv-bar')), 'the progress bar is hidden');
+    ok(!/min left|Page|Finished/.test(q('.nv-status-line').textContent), 'page and time are gone', q('.nv-status-line').textContent);
+    ok(/1 \/ 6/.test(q('.nv-status-line').textContent), 'the chapter count stays', q('.nv-status-line').textContent);
+    ok(visible(q('button.nv-status')), 'the picker target is still on screen');
+    ok(visible(q('[aria-label="Previous chapter"]')) && visible(q('[aria-label="Next chapter"]')), 'the arrows stay');
+    this.press('ArrowRight');
+    ok(!/Page/.test(q('.nv-status-line').textContent), 'turning a page does not bring it back');
+    q('button.nv-status').click();
+    ok(!q('.nv-cs').hidden, 'the picker still opens');
+    this.press('Escape');
+
+    // Live, from elsewhere (Settings screen).
+    Store.prefs.set('reader.showProgress', true);
+    ok(visible(q('.nv-bar')) && /Page/.test(q('.nv-status-line').textContent), 'a pref change applies live, no reopen');
+    Store.prefs.set('reader.showProgress', false);
+    ok(!visible(q('.nv-bar')), 'and live the other way');
+    window.NovelReader.close({ navigate: false });
+    await this.open(1);
+    ok(!visible(q('.nv-bar')), 'the choice survives a reopen');
+
+    Store.prefs.set('reader.showProgress', true);
     window.NovelReader.close({ navigate: false });
     return out;
   },

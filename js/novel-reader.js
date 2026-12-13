@@ -608,7 +608,12 @@
     const footer = el('footer', 'nv-footer');
     const prevCh = iconBtn('Previous chapter', 'prev');
     const nextCh = iconBtn('Next chapter', 'next');
-    const status = el('div', 'nv-status');
+    // A real button: it opens the chapter picker (§ chapter picker below).
+    const status = el('button', 'nv-status');
+    status.type = 'button';
+    status.setAttribute('aria-label', 'Choose a chapter');
+    status.setAttribute('aria-haspopup', 'dialog');
+    status.setAttribute('aria-expanded', 'false');
     const statusLine = el('div', 'nv-status-line');
     statusLine.setAttribute('aria-live', 'polite');
     const bar = el('div', 'nv-bar');
@@ -620,6 +625,25 @@
     status.append(statusLine, bar);
     footer.append(prevCh, status, nextCh);
     root.appendChild(footer);
+
+    // ── Chapter picker (same shape as the image reader's chapter sheet) ───
+    const picker = el('div', 'nv-cs');
+    picker.hidden = true;
+    picker.inert = true;
+    const pickerModal = el('div', 'nv-cs-modal');
+    pickerModal.setAttribute('role', 'dialog');
+    pickerModal.setAttribute('aria-modal', 'true');
+    const pickerHead = el('div', 'nv-cs-header');
+    const pickerTitle = el('h3', null, 'Chapters');
+    pickerTitle.id = 'nv-cs-title';
+    pickerModal.setAttribute('aria-labelledby', 'nv-cs-title');
+    const pickerClose = iconBtn('Close chapter list', 'close');
+    pickerClose.classList.add('nv-cs-close');
+    pickerHead.append(pickerTitle, pickerClose);
+    const pickerList = el('div', 'nv-cs-list');
+    pickerModal.append(pickerHead, pickerList);
+    picker.appendChild(pickerModal);
+    root.appendChild(picker);
 
     // ── Scrim + settings sheet ────────────────────────────────────────────
     const scrim = el('div', 'nv-scrim');
@@ -641,7 +665,8 @@
       root, viewport, stage, measure, doc,
       zones, zPrev, zMid, zNext,
       header, back, homeBtn, title, subtitle, listenBtn, fsBtn, settingsBtn,
-      footer, prevCh, nextCh, statusLine, bar,
+      footer, prevCh, nextCh, statusBtn: status, statusLine, bar,
+      picker, pickerTitle, pickerClose, pickerList,
       scrim, sheet, toast,
     });
 
@@ -900,6 +925,26 @@
       const on = pageAnimationOn();
       animToggle.setAttribute('aria-pressed', String(on));
       animToggle.lastChild.textContent = on ? 'On' : 'Off';
+    });
+
+    // Progress readout. App-wide; the footer reads the pref live.
+    const progRow = el('div', 'nv-row');
+    progRow.appendChild(el('span', 'nv-row-label', 'Progress'));
+    const progToggle = el('button', 'nv-toggle');
+    progToggle.type = 'button';
+    progToggle.append(el('span', null, 'Show progress'), el('span', 'nv-pill', 'On'));
+    progToggle.addEventListener('click', function () {
+      appSet(PROGRESS_KEY, !showProgressOn());
+      applyProgressPref();
+      syncSheet();
+    });
+    progRow.appendChild(progToggle);
+    progRow.appendChild(el('p', 'nv-theme-note', 'Page, time left and the progress bar in the footer. Off leaves just the chapter number.'));
+    body.appendChild(progRow);
+    sheetSync.push(function () {
+      const on = showProgressOn();
+      progToggle.setAttribute('aria-pressed', String(on));
+      progToggle.lastChild.textContent = on ? 'On' : 'Off';
     });
 
     // Actions
@@ -1487,10 +1532,11 @@
    * afterwards and the backdrop follows.
    */
   function syncBackdropInert() {
-    setBackdropInert(!!(dom.sheet && !dom.sheet.hidden));
+    setBackdropInert(!!(dom.sheet && !dom.sheet.hidden) || pickerVisible());
   }
 
   function openSheet() {
+    closePicker();
     // The voice sheet (§2.14) docks in the same modal slot. Do not even call
     // into its controller unless its sheet is actually the current owner: an
     // Aa tap has no reason to wake or otherwise touch voice settings.
@@ -1546,6 +1592,94 @@
     dom.settingsBtn.setAttribute('aria-expanded', 'false');
     if (lastFocus && document.contains(lastFocus)) { try { lastFocus.focus(); } catch (e) {} }
     lastFocus = null;
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Chapter picker
+  //
+  // Opened from the footer status button. Same shape as the image reader's
+  // chapter sheet: series title, close, a scrolling list with the current
+  // chapter highlighted. It takes the one modal slot, so opening it closes the
+  // settings and voice sheets, and openSheet() closes it in return.
+  // ─────────────────────────────────────────────────────────────────────────
+
+  let pickerFocus = null;
+
+  function pickerVisible() { return !!(dom.picker && !dom.picker.hidden); }
+
+  function currentChapterIndex() {
+    const entry = anchorEntry();
+    const i = entry ? chapterIndexOf(entry.chapter.id) : -1;
+    return i >= 0 ? i : state.chIndex;
+  }
+
+  function openPicker() {
+    if (!state.open || !dom.picker || !state.chapters.length) return;
+    if (pickerVisible()) { closePicker(); return; }
+    closeSheet();
+    try {
+      if (voiceSheetVisible() && window.NovelVoice && typeof window.NovelVoice.closeSheet === 'function') window.NovelVoice.closeSheet();
+    } catch (e) { /* an accessory must not block the picker */ }
+    hideStrandedVoiceSheet();
+
+    const cur = currentChapterIndex();
+    dom.pickerTitle.textContent = (state.series && state.series.title) || 'Chapters';
+
+    // One fragment, one reflow. Rows below the fold are skipped by
+    // content-visibility in the stylesheet, so a 1500 chapter series costs
+    // creation of the nodes and little layout.
+    const frag = document.createDocumentFragment();
+    const chapters = state.chapters;
+    for (let i = 0; i < chapters.length; i++) {
+      const b = el('button', 'nv-cs-item' + (i === cur ? ' active' : ''), chapterLabel(chapters[i]));
+      b.type = 'button';
+      b.dataset.i = String(i);
+      if (i === cur) b.setAttribute('aria-current', 'true');
+      frag.appendChild(b);
+    }
+    dom.pickerList.textContent = '';
+    dom.pickerList.appendChild(frag);
+
+    pickerFocus = document.activeElement;
+    setSheetOwner('picker');
+    dom.picker.inert = false;
+    dom.picker.hidden = false;
+    dom.statusBtn.setAttribute('aria-expanded', 'true');
+    syncBackdropInert();
+    const active = dom.pickerList.querySelector('.active');
+    if (active) {
+      // Centre the current row without disturbing the page behind.
+      const list = dom.pickerList;
+      list.scrollTop = active.offsetTop - (list.clientHeight - active.offsetHeight) / 2;
+      try { active.focus({ preventScroll: true }); } catch (e) { active.focus(); }
+    } else {
+      dom.pickerClose.focus();
+    }
+  }
+
+  function closePicker() {
+    if (!dom.picker) return;
+    const owns = !!(dom.root && dom.root.dataset.sheetOwner === 'picker');
+    if (dom.picker.hidden && !owns) return;
+    dom.picker.hidden = true;
+    dom.picker.inert = true;
+    if (owns) setSheetOwner(null);
+    dom.statusBtn.setAttribute('aria-expanded', 'false');
+    syncBackdropInert();
+    const f = pickerFocus;
+    pickerFocus = null;
+    if (f && document.contains(f) && !f.inert) { try { f.focus(); } catch (e) {} }
+    // The list is only needed while open; do not carry 1500 nodes around.
+    dom.pickerList.textContent = '';
+  }
+
+  function onPickerClick(e) {
+    const item = e.target.closest && e.target.closest('.nv-cs-item');
+    if (!item) return;
+    const idx = parseInt(item.dataset.i, 10);
+    closePicker();
+    if (!(idx >= 0) || (idx === state.chIndex && idx === currentChapterIndex())) return;
+    goChapter(idx - state.chIndex, 'start');
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -2105,6 +2239,14 @@
 
   // App-wide "Page turn animation" switch (Settings and the Aa sheet). Read at
   // each turn, so a change applies to the very next page with no re-render.
+  const PROGRESS_KEY = 'reader.showProgress';
+  function showProgressOn() { return appGet(PROGRESS_KEY, true) !== false; } // on unless turned off
+  function applyProgressPref() {
+    if (!dom.root) return;
+    dom.root.classList.toggle('nv-progress-off', !showProgressOn());
+    if (state.open) updateChrome();
+  }
+
   const ANIMATE_KEY = 'reader.pageAnimation';
   function pageAnimationOn() { return appGet(ANIMATE_KEY, false) === true; } // off unless turned on
 
@@ -2479,7 +2621,12 @@
     // .nv-sr-only is absolutely positioned, so it costs no flex gap.
     // Six nodes rebuilt per scroll frame, for three values that change at most
     // a hundred times a chapter. Rebuild only when one of them actually moved.
-    const statusKey = idx + '/' + state.chapters.length + '|' + position + '|' + mins;
+    const showProg = showProgressOn();
+    const statusKey = idx + '/' + state.chapters.length + '|' + (showProg ? position + '|' + mins : '-');
+    const pickerLabel = idx >= 0
+      ? 'Chapter ' + (idx + 1) + ' of ' + state.chapters.length + ', choose a chapter'
+      : 'Choose a chapter';
+    if (dom.statusBtn.getAttribute('aria-label') !== pickerLabel) dom.statusBtn.setAttribute('aria-label', pickerLabel);
     if (dom.statusLine.dataset.k !== statusKey) {
       dom.statusLine.dataset.k = statusKey;
       dom.statusLine.textContent = '';
@@ -2490,11 +2637,14 @@
           el('span', 'nv-sr-only', ', ')
         );
       }
-      dom.statusLine.append(
-        el('b', null, position),
-        el('span', 'nv-sr-only', ', '),
-        el('span', null, mins > 0 ? mins + ' min left' : 'Finished')
-      );
+      if (!showProg && idx < 0) dom.statusLine.append(el('span', null, 'Chapters'));
+      if (showProg) {
+        dom.statusLine.append(
+          el('b', null, position),
+          el('span', 'nv-sr-only', ', '),
+          el('span', null, mins > 0 ? mins + ' min left' : 'Finished')
+        );
+      }
     }
 
     dom.bar.style.setProperty('--nv-pct', String(round4(pct)));
@@ -2547,7 +2697,7 @@
   // is where someone aiming for a button holds it while they decide.
   function chromeClaimed() {
     if (immersiveAtEdge) return true;
-    if (readerSheetVisible() || voiceSheetVisible()) return true;
+    if (readerSheetVisible() || voiceSheetVisible() || pickerVisible()) return true;
     const a = document.activeElement;
     if (!a || a === document.body) return false;
     if (dom.header && dom.header.contains(a)) return true;
@@ -3139,6 +3289,14 @@
         if (window.NovelVoice && typeof window.NovelVoice.toggle === 'function') window.NovelVoice.toggle();
       });
     }
+    on(dom.statusBtn, 'click', function () { openPicker(); });
+    on(dom.pickerList, 'click', onPickerClick);
+    on(dom.pickerClose, 'click', function () { closePicker(); });
+    on(dom.picker, 'click', function (e) { if (e.target === dom.picker) closePicker(); });
+    on(window, 'or:prefs', function (ev) {
+      const k = ev && ev.detail ? ev.detail.key : null;
+      if (k === null || k === PROGRESS_KEY) applyProgressPref();
+    });
     on(dom.scrim, 'click', function () {
       closeSheet();
       // Tapping the backdrop is the gesture people reach for when a sheet will
@@ -3208,6 +3366,7 @@
         // and must not also close the book (some browsers still deliver it).
         if (fullscreenApi() && fullscreenApi().active()) return;
         e.preventDefault();
+        if (pickerVisible()) { closePicker(); return; }
         if (readerSheetVisible() || document.querySelector('#novel-screen .vc-sheet:not([hidden])')) {
           closeSheet();
           try { if (window.NovelVoice && window.NovelVoice.closeSheet) window.NovelVoice.closeSheet(); } catch (err) {}
@@ -3541,6 +3700,7 @@
 
       closeSettingsSheet: function () {
         closeSheet();
+        closePicker();
         // Belt and braces. closeSheet() returns early when it believes there
         // is nothing to close, and the whole reason the voice sheet is calling
         // is that it is about to cover this one — so the backdrop must come
@@ -3624,6 +3784,8 @@
       immersive = readImmersive();
       immersiveAtEdge = false;
       closeSheet();
+      closePicker();
+      applyProgressPref();
       toggleChrome(false);
 
       const data = chapterData(o.chapter, o.blocks, o.chapter.wordCount);
@@ -3698,6 +3860,7 @@
       state.open = false;
 
       closeSheet();
+      closePicker();
       resetSession();
       unwire();
 

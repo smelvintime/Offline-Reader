@@ -133,6 +133,18 @@
       assertEq(window.__removed.join(), 'user:gone', 'Delete removes that book only');
       assertEq(document.querySelectorAll('.set-prep-row').length, 1, 'the list re-renders without it');
 
+      // Reading progress: app-wide, on by default, live from the or:prefs filter.
+      const progRow = Array.from(document.querySelectorAll('#settings-screen .set-row'))
+        .find(r => /Reading progress/.test(r.textContent));
+      const progBtn = v => progRow && progRow.querySelector('[data-value=' + v + ']');
+      assertEq(Store.prefs.get('reader.showProgress', true), true, 'reading progress is shown by default');
+      assertEq(progBtn('on') && progBtn('on').getAttribute('aria-pressed'), 'true', 'the row starts on Show');
+      progBtn('off').click();
+      assertEq(Store.prefs.get('reader.showProgress', true), false, 'Hide writes the app pref');
+      assertEq(progBtn('off').getAttribute('aria-pressed'), 'true', 'the row reads Hide');
+      Store.prefs.set('reader.showProgress', true);
+      assertEq(progBtn('on').getAttribute('aria-pressed'), 'true', 'the row follows a pref change from elsewhere');
+
       // Experimental: read aloud is opt-in, behind a confirm.
       const vrow = Array.from(document.querySelectorAll('#settings-screen .set-row'))
         .find(r => /Experimental/.test(r.textContent));

@@ -162,6 +162,9 @@
   // the color-mix derived layer. This module only stamps attributes and, for
   // custom, two inline properties: the stylesheet is the DOM contract.
 
+  // What a user who never chose gets (and the fallback for an unknown value).
+  const DEFAULT_THEME = 'cream';
+
   const APP_THEMES = ['dark', 'dim', 'black', 'light', 'cream', 'sepia', 'tan', 'nord', 'forest',
                       'cream-dark', 'sepia-dark', 'tan-dark', 'nord-light', 'forest-light', 'custom'];
 
@@ -176,7 +179,7 @@
     ['dim',          'Dim',          '#1a1b1e', '#dcdce1', 'dark',  true],
     ['black',        'Black',        '#000000', '#d6d6da', 'dark',  true],
     ['cream-dark',   'Dark Cream',   '#221f19', '#ebe3d0', 'dark',  false],
-    ['sepia-dark',   'Dark Sepia',   '#2b2219', '#e6d5b8', 'dark',  false],
+    ['sepia-dark',   'Dark Sepia',   '#2b2219', '#e6d5b8', 'dark',  true],
     ['tan-dark',     'Dark Tan',     '#32271a', '#e5d2ae', 'dark',  false],
     ['nord',         'Nord',         '#2e3440', '#e0e4ec', 'dark',  true],
     ['forest',       'Forest',       '#1a2420', '#dbe4de', 'dark',  true],
@@ -243,9 +246,9 @@
   function followsSystem() { return prefGet('app.themeFollow', false) === true; }
 
   function readTheme() {
-    const v = prefGet('app.theme', 'dark');
+    const v = prefGet('app.theme', DEFAULT_THEME);
     const t = {
-      theme:    APP_THEMES.indexOf(v) !== -1 ? v : 'dark',
+      theme:    APP_THEMES.indexOf(v) !== -1 ? v : DEFAULT_THEME,
       customBg: hexColor(prefGet('app.customBg', CUSTOM_BG), CUSTOM_BG),
       customFg: hexColor(prefGet('app.customFg', CUSTOM_FG), CUSTOM_FG),
       follow:   followsSystem(),
@@ -741,6 +744,89 @@
     return row;
   }
 
+  // ── Experimental: read aloud ─────────────────────────────────────────────
+  //
+  // Off by default and loaded on demand (js/voice-loader.js reacts to the
+  // pref). Turning it on goes through a blunt confirm; off needs none.
+
+  const voiceUi = { scrim: null, sheet: null, confirmBtn: null, last: null };
+
+  function voiceEnabled() { return prefGet('voice.enabled', false) === true; }
+
+  function closeVoiceConfirm() {
+    if (!voiceUi.sheet) return;
+    voiceUi.scrim.remove();
+    voiceUi.sheet.remove();
+    voiceUi.scrim = voiceUi.sheet = voiceUi.confirmBtn = null;
+    setPageInert(false);
+    if (voiceUi.last && document.contains(voiceUi.last)) {
+      try { voiceUi.last.focus(); } catch (e) {}
+    }
+    voiceUi.last = null;
+  }
+
+  function openVoiceConfirm() {
+    if (voiceUi.sheet) return;
+    voiceUi.last = document.activeElement;
+    const scrim = el('div', 'set-scrim');
+    scrim.addEventListener('click', closeVoiceConfirm);
+    const sheet = el('aside', 'set-focus-sheet set-voice-confirm');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', 'Read aloud is rough');
+    const head = el('div', 'set-sheet-head');
+    head.appendChild(el('h2', null, 'Read aloud is rough'));
+    sheet.appendChild(head);
+    const body = el('div', 'set-sheet-body');
+    body.appendChild(el('p', 'set-sheet-note',
+      'This is experimental. It is slow on most phones and only really works well on a computer. ' +
+      'The natural voice is a large download. Expect it to stutter, lag, or not start at all. Good luck.'));
+    const yes = el('button', 'set-tour-btn', 'Turn it on anyway');
+    yes.type = 'button';
+    yes.addEventListener('click', function () {
+      closeVoiceConfirm();
+      prefSet('voice.enabled', true);
+    });
+    const no = el('button', 'set-tour-btn', 'Cancel');
+    no.type = 'button';
+    no.addEventListener('click', closeVoiceConfirm);
+    body.appendChild(yes);
+    body.appendChild(no);
+    sheet.appendChild(body);
+    document.body.appendChild(scrim);
+    document.body.appendChild(sheet);
+    voiceUi.scrim = scrim;
+    voiceUi.sheet = sheet;
+    voiceUi.confirmBtn = yes;
+    setPageInert(true);
+    try { no.focus(); } catch (e) {}
+  }
+
+  function experimentalSection() {
+    const row = el('div', 'set-row');
+    row.appendChild(el('span', 'set-row-label', 'Experimental'));
+    const seg = el('div', 'set-seg');
+    const sw = el('button', null, 'Off');
+    sw.type = 'button';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-label', 'Read aloud (voice)');
+    sw.addEventListener('click', function () {
+      if (voiceEnabled()) prefSet('voice.enabled', false);
+      else openVoiceConfirm();
+    });
+    seg.appendChild(sw);
+    row.appendChild(el('span', 'set-sec-name', 'Read aloud (voice)'));
+    row.appendChild(seg);
+    row.appendChild(el('p', 'set-note', 'Listen to a book read out. Off by default.'));
+    uiSync.push(function () {
+      const on = voiceEnabled();
+      sw.textContent = on ? 'On' : 'Off';
+      sw.setAttribute('aria-checked', String(on));
+      sw.setAttribute('aria-pressed', String(on));
+    });
+    return row;
+  }
+
   // ── Screen assembly ───────────────────────────────────────────────────────
 
   function buildScreen() {
@@ -771,6 +857,24 @@
 
     view.appendChild(themeRow());
 
+    // First-run setup, again. Guarded: with js/onboarding.js absent the row
+    // is simply not rendered.
+    if (window.Onboarding && typeof window.Onboarding.open === 'function') {
+      const row = el('div', 'set-row');
+      row.appendChild(el('span', 'set-row-label', 'Setup'));
+      const btn = el('button', 'set-nav-btn');
+      btn.type = 'button';
+      btn.appendChild(el('span', null, 'Run setup again'));
+      const chev = el('span', 'set-nav-chev');
+      chev.appendChild(svgIcon(ICONS.chevron, 16, { strokeWidth: 2.2 }));
+      btn.appendChild(chev);
+      btn.addEventListener('click', function () {
+        try { window.Onboarding.open(); } catch (e) {}
+      });
+      row.appendChild(btn);
+      view.appendChild(row);
+    }
+
     // Spoiler guard: chapter titles can give the plot away, so they can be
     // swapped for plain numbers everywhere (series page, both readers, the
     // lock-screen line while listening). The readers read the pref directly.
@@ -781,6 +885,22 @@
       ],
       function () { return prefGet('app.hideChapterTitles', false) ? 'hide' : 'show'; },
       function (v) { prefSet('app.hideChapterTitles', v === 'hide'); }));
+
+    view.appendChild(segRow('Page turn animation',
+      'Off makes paged books change page instantly.', [
+        { value: 'on',  label: 'On' },
+        { value: 'off', label: 'Off' },
+      ],
+      function () { return prefGet('reader.pageAnimation', false) === true ? 'on' : 'off'; },
+      function (v) { prefSet('reader.pageAnimation', v === 'on'); }));
+
+    view.appendChild(segRow('Reading progress',
+      'Off hides the page, time left and progress bar in the novel reader footer. The chapter list stays one tap away.', [
+        { value: 'on',  label: 'Show' },
+        { value: 'off', label: 'Hide' },
+      ],
+      function () { return prefGet('reader.showProgress', true) === false ? 'off' : 'on'; },
+      function (v) { prefSet('reader.showProgress', v === 'on'); }));
 
     view.appendChild(layoutSection());
 
@@ -827,6 +947,8 @@
       row.appendChild(btn);
       view.appendChild(row);
     }
+
+    view.appendChild(experimentalSection());
 
     ui.root = root;
     document.body.appendChild(root);
@@ -930,31 +1052,33 @@
     // before they think to worry about it.
     bodyEl.appendChild(focusAccountBlock());
 
-    // The tour button renders only when the tutorial actually exists — a
-    // catalogue that lost fixture:welcome shows the sheet without a dangling
-    // door (§2.1; the validate.js floor guard is the other half).
-    let welcome = null;
-    try {
-      const C = window.Catalogue;
-      if (C && typeof C.getSeries === 'function') welcome = C.getSeries('fixture:welcome');
-    } catch (e) { welcome = null; }
-    if (welcome) {
-      const tour = el('button', 'set-tour-btn', 'Start with the tour');
-      tour.type = 'button';
-      tour.addEventListener('click', function () {
-        // Leaving through the tour settles the pref like any dismissal —
-        // the sheet never re-prompts — then opens the tutorial book.
-        settleFocus('both');
-        try {
-          const C = window.Catalogue;
-          if (C && typeof C.getSeries === 'function' && typeof C.openSeries === 'function') {
-            const s = C.getSeries('fixture:welcome');
-            if (s) C.openSeries(s);
-          }
-        } catch (e) {}
-      });
-      bodyEl.appendChild(tour);
-    }
+    // The tour button is retired: the tutorial book (fixture:welcome) no longer
+    // exists, and first-run setup is js/onboarding.js now. Kept for reference.
+    // // The tour button renders only when the tutorial actually exists — a
+    // // catalogue that lost fixture:welcome shows the sheet without a dangling
+    // // door (§2.1; the validate.js floor guard is the other half).
+    // let welcome = null;
+    // try {
+    //   const C = window.Catalogue;
+    //   if (C && typeof C.getSeries === 'function') welcome = C.getSeries('fixture:welcome');
+    // } catch (e) { welcome = null; }
+    // if (welcome) {
+    //   const tour = el('button', 'set-tour-btn', 'Start with the tour');
+    //   tour.type = 'button';
+    //   tour.addEventListener('click', function () {
+    //     // Leaving through the tour settles the pref like any dismissal —
+    //     // the sheet never re-prompts — then opens the tutorial book.
+    //     settleFocus('both');
+    //     try {
+    //       const C = window.Catalogue;
+    //       if (C && typeof C.getSeries === 'function' && typeof C.openSeries === 'function') {
+    //         const s = C.getSeries('fixture:welcome');
+    //         if (s) C.openSeries(s);
+    //       }
+    //     } catch (e) {}
+    //   });
+    //   bodyEl.appendChild(tour);
+    // }
 
     bodyEl.appendChild(el('p', 'set-sheet-note', 'You can change this any time in Settings.'));
     sheet.appendChild(bodyEl);
@@ -1043,6 +1167,7 @@
       inerted = [];
       Array.prototype.forEach.call(document.body.children, function (n) {
         if (n === focusUi.scrim || n === focusUi.sheet) return;
+        if (n === voiceUi.scrim || n === voiceUi.sheet) return;
         if (n.tagName === 'SCRIPT') return;
         if (!n.inert) { n.inert = true; inerted.push(n); }
       });
@@ -1089,12 +1214,16 @@
     }, 400);
   }
 
+  // First-run is the setup book (js/onboarding.js). The focus sheet above is
+  // kept, unshown, as the fallback for a build without that module.
   function maybeOfferFocus() {
     init();
     if (focusOffered || focusOpen) return;
     if (focusChosen()) return;                    // chosen once — never re-prompt
     if (bodyScreen() === 'upload-screen') return; // never offered on the offline boot path
     focusOffered = true;
+    const O = window.Onboarding;
+    if (O && typeof O.maybeOffer === 'function') { O.maybeOffer(); return; }
     openFocusSheet();
   }
 
@@ -1103,6 +1232,7 @@
   function onKeydown(e) {
     if (e.key !== 'Escape') return;
     if (focusOpen) { settleFocus('both'); return; }
+    if (voiceUi.sheet) { closeVoiceConfirm(); return; }
     if (bodyScreen() === SCREEN_ID) close();
   }
 
@@ -1116,7 +1246,7 @@
       const d = ev && ev.detail;
       const key = d ? d.key : undefined;
       const isApp = typeof key === 'string' && key.indexOf('app.') === 0;
-      if (key !== null && key !== 'home.sections' && !isApp) return;
+      if (key !== null && key !== 'home.sections' && key !== 'reader.pageAnimation' && key !== 'reader.showProgress' && key !== 'voice.enabled' && !isApp) return;
       if (key === null || key === 'home.sections' || key === 'app.focus') renderLayoutRows();
       uiSync.forEach(function (fn) {
         try { fn(); } catch (e) {}
@@ -1145,5 +1275,8 @@
     openScreen: openScreen,
     close: close,
     maybeOfferFocus: maybeOfferFocus,
+    // For js/onboarding.js: the swatch table (copy) and the picked theme.
+    themeSwatches: function () { return THEME_SWATCHES.map(function (t) { return t.slice(); }); },
+    currentTheme: function () { return readTheme().theme; },
   };
 })();

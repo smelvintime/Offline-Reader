@@ -187,8 +187,8 @@ const GEOMETRIC_SVG = `
       <path d="M90 0L98 8L90 16L82 8L90 0Z" opacity="0.9"/>
       <circle cx="60" cy="8" r="2" opacity="0.5"/>
       <circle cx="120" cy="8" r="2" opacity="0.5"/>
-      <rect x="10" y="7.5" width="30" height="1" opacity="0.3"/>
-      <rect x="140" y="7.5" width="30" height="1" opacity="0.3"/>
+      <rect x="10" y="7" width="30" height="2" opacity="0.45"/>
+      <rect x="140" y="7" width="30" height="2" opacity="0.45"/>
     </svg>`;
 
 // --- DOM ---
@@ -359,6 +359,7 @@ function clearResumeUI() {
 function initLibraryList() {
   const library = loadLibrary();
   const listEl  = document.getElementById('library-list');
+  if (!listEl) return; // Retired: the upload screen (and its list) is gone
   listEl.innerHTML = '';
   if (!library.length) return;
   library.forEach(function(entry) {
@@ -1126,7 +1127,7 @@ async function loadArchives(files) {
   // warn the user and stay on the upload screen rather than mixing them.
   const outerKeys = new Set(files.map(f => seriesKey(f.name)).filter(k => k));
   if (outerKeys.size > 1) {
-    showScreen('upload-screen');
+    showScreen('home-screen'); // was 'upload-screen' (retired: online home is the only start screen)
     document.getElementById('order-notice-text').textContent =
       '⚠ Multiple series detected — please load one series at a time';
     showNotice(document.getElementById('order-notice'));
@@ -1192,7 +1193,7 @@ async function loadArchives(files) {
 }
 
 // The #file-input change handler is now a thin shim over loadArchives().
-fileInput.addEventListener('change', e => {
+if (fileInput) fileInput.addEventListener('change', e => { // null: upload screen retired
   const files = Array.from(e.target.files);
   fileInput.value = ''; // Reset so the same file can be re-opened without a page reload
   if (openPickedBooks(files)) return;
@@ -1345,7 +1346,7 @@ function indexGroups(ctx) {
   // Edge case: nothing loaded at all (e.g. every file was over the cap on its own).
   // Stay on the upload screen and show the notice there instead.
   if (chapters.length === 0) {
-    showScreen('upload-screen');
+    showScreen('home-screen'); // was 'upload-screen' (retired: online home is the only start screen)
     if (capReached || ctx.preCapped) {
       const notice = document.getElementById('size-notice');
       document.getElementById('size-notice-text').textContent = 'No content loaded — files exceed ' + capLabel + ' limit';
@@ -1420,7 +1421,7 @@ async function openArchivePicker() {
       return;
     }
   }
-  fileInput.click();
+  if (fileInput) fileInput.click();
 }
 
 // The upload button's inline onclick in index.html clicks the <input>
@@ -1456,7 +1457,7 @@ async function loadNativeArchives(sources) {
 
   const outerKeys = new Set(files.map(f => seriesKey(f.name)).filter(k => k));
   if (outerKeys.size > 1) {
-    showScreen('upload-screen');
+    showScreen('home-screen'); // was 'upload-screen' (retired: online home is the only start screen)
     document.getElementById('order-notice-text').textContent =
       '⚠ Multiple series detected — please load one series at a time';
     showNotice(document.getElementById('order-notice'));

@@ -23,9 +23,9 @@ cd Offline-Reader
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000`. A short tutorial book — *We Are Readers Here* —
-plus six public-domain classics ship with the repo, so there is something to
-read immediately.
+Open `http://localhost:8000`. The library starts empty. The first launch walks
+you through a short setup, then you add your own files or paste links to series
+you already read.
 
 ## Install as an app
 
@@ -53,8 +53,9 @@ place:
 | **Endless** | Continuous scroll that pulls in the next chapter as you reach it. |
 
 Switching modes keeps you on the same sentence. So does changing the font size,
-rotating the phone, or resizing the window — position is tracked as a place in
-the text, not a pixel offset.
+rotating the phone, or resizing the window: position is tracked as a place in
+the text, not a pixel offset. Paged mode animates each page turn; the **Page
+turn animation** setting turns that off.
 
 **Typography that is actually yours.** Nine themes — dark, dim, OLED black,
 nord, forest, light, cream, sepia, tan — plus a **custom** one where you pick
@@ -85,12 +86,13 @@ aids, and useful to anyone at small sizes). Every setting is remembered **per
 series**, because the way you want to read a dense translated novel is not the
 way you want to read a breezy web serial.
 
-**A reader voice that doesn't sound like a robot.** Tap Listen and the book is
-narrated sentence by sentence — the spoken sentence highlighted, pages turning
+**A reader voice that doesn't sound like a robot (experimental).** It is off by
+default. Turn it on in Settings > Experimental. Then tap Listen and the book is
+narrated sentence by sentence, the spoken sentence highlighted, pages turning
 along with the voice, progress saved as if you had read it, chapters flowing
 into each other, play/pause on the lock screen.
 
-One narrator, not a menu of them: an 82-million-parameter neural voice
+Experimental, as above, with one narrator, not a menu of them: an 82-million-parameter neural voice
 ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)) that runs **entirely on
 your device**, with eight readers to pick from. In the native apps the weights
 ship inside the app, so there is no download at all; on the web it is one
@@ -169,18 +171,13 @@ Everything except adding series by link works with no gateway configured.
 
 ## Bundled content
 
-The bundled catalogue is one book written for this repository plus six
-public-domain classics — all text, all fully readable offline, and nothing
-ships that is not ours (or everyone's) to ship:
+The bundled catalogue ships empty. The only bundled book is a short first-run
+setup book, which the first launch walks you through. Everything else is yours:
+series you add from your own files or links live on your device.
 
 | Series | What it is |
 | --- | --- |
-| **We Are Readers Here** | The owner's tour of the app, written as a book — because around here, the book is the interface. Nine short chapters; each one teaches a feature in place. |
-| Frankenstein · Pride and Prejudice · Moby Dick · The Adventures of Sherlock Holmes · Alice's Adventures in Wonderland · War and Peace | Project Gutenberg classics, so there is something real to read tonight. |
-
-The tutorial book is also the app's **offline floor**: the catalogue builder
-refuses to ship a catalogue without it (`npm run validate` fails), and the
-first-run focus sheet's "Start with the tour" button opens it.
+| **First-run setup book** | A short book that walks you through setup the first time you open the app. |
 
 **Public-domain only is a check, not a promise.** `npm run validate` fails any
 catalogue carrying a series from a source outside `fixture | gutenberg |

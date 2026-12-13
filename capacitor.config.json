@@ -9,7 +9,7 @@
       "overlaysWebView": true
     },
     "SplashScreen": {
-      "backgroundColor": "#0a0a0a",
+      "backgroundColor": "#faf3e3",
       "showSpinner": false,
       "launchAutoHide": true
     },

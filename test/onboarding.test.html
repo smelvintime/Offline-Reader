@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Onboarding test harness</title>
+  <link rel="stylesheet" href="../css/settings.css">
+  <link rel="stylesheet" href="../css/onboarding.css">
+  <style>
+    body { margin: 0; padding: 12px; background: #0a0a0a; color: #f0f0f0;
+           font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+    #log { margin-top: 12px; white-space: pre-wrap; }
+    .pass { color: #34d399; }
+    .fail { color: #f0616d; }
+  </style>
+  <script>try { localStorage.clear(); } catch (e) {}</script>
+</head>
+<body>
+  <div id="log"></div>
+  <div id="summary"></div>
+  <script src="../js/config.js"></script>
+  <script src="../js/platform.js"></script>
+  <script src="../js/store.js"></script>
+  <script src="../js/settings.js"></script>
+  <script src="../js/onboarding.js"></script>
+  <script>
+    'use strict';
+    const results = { passed: 0, failed: 0, lines: [] };
+    window.__results = results;
+    function report(ok, label, detail) {
+      const row = document.createElement('div');
+      row.className = ok ? 'pass' : 'fail';
+      row.textContent = (ok ? 'PASS  ' : 'FAIL  ') + label + (ok || !detail ? '' : '  ' + detail);
+      document.getElementById('log').appendChild(row);
+      results[ok ? 'passed' : 'failed']++;
+      results.lines.push(row.textContent);
+    }
+    function assert(v, label, detail) { report(!!v, label, detail); }
+    function assertEq(a, e, label) { report(Object.is(a, e), label, 'got ' + JSON.stringify(a) + ', wanted ' + JSON.stringify(e)); }
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const until = async fn => { for (let i = 0; i < 600 && !fn(); i++) await sleep(10); return fn(); };
+    const root = () => document.querySelector('.ob-root');
+    const q = sel => document.querySelector('.ob-page:not(.ob-out) ' + sel) || document.querySelector(sel);
+    const click = sel => q(sel).click();
+    async function opened() { await until(() => root() && root().dataset.phase === 'page'); }
+    async function turned(n) { await until(() => document.querySelectorAll('.ob-page').length === 1 && q('.ob-page') && document.querySelector('.ob-page').dataset.step === String(n)); }
+
+    window.__done = (async function () {
+      assert(window.Onboarding && Onboarding.open && Onboarding.isDone, 'Onboarding API is exposed');
+      assertEq(Onboarding.isDone(), false, 'a clean profile is not onboarded');
+
+      // First run through the real hook.
+      AppSettings.maybeOfferFocus();
+      assert(root(), 'shows on first run');
+      assertEq(document.querySelector('.set-focus-sheet'), null, 'the old focus sheet is not shown');
+      assertEq(root().getAttribute('role'), 'dialog', 'it is a dialog');
+      assertEq(root().getAttribute('aria-modal'), 'true', 'it is modal');
+      await opened();
+      assert(document.activeElement && document.activeElement.classList.contains('ob-h'), 'focus moves to the page heading');
+      assertEq(document.activeElement.textContent, 'What do you read?', 'page 1 heading');
+
+      // Focus mapping.
+      const pick = v => document.querySelector('.ob-choice[data-value="' + v + '"]').click();
+      async function finishWith(values, expected, label) {
+        if (!root()) Onboarding.open();
+        await opened();
+        values.forEach(pick);
+        document.querySelector('.ob-skip').click();
+        assertEq(Store.prefs.get('app.focus', null), expected, label);
+        assertEq(root(), null, 'closed after: ' + label);
+        Store.prefs.set('app.focus', null);
+      }
+      Store.prefs.set('app.focus', null);
+      await finishWith(['comics'], 'comics', 'only Comics maps to comics');
+      await finishWith(['books'], 'books', 'only Books maps to books');
+      await finishWith(['web'], 'books', 'only Web novels maps to books');
+      await finishWith(['books', 'web'], 'books', 'Books and Web novels map to books');
+      await finishWith(['comics', 'books'], 'both', 'Comics plus Books maps to both');
+      await finishWith(['comics', 'web'], 'both', 'Comics plus Web novels maps to both');
+      await finishWith([], 'both', 'nothing selected maps to both');
+
+      // Walk the pages.
+      Store.prefs.set('app.onboarded', false);
+      Store.prefs.set('app.focus', null);
+      Onboarding.open();
+      await opened();
+      pick('comics');
+      assertEq(document.querySelector('.ob-choice[data-value="comics"]').getAttribute('aria-pressed'), 'true', 'a choice toggles on');
+      assertEq(document.querySelector('.ob-back'), null, 'no Back on page 1');
+      click('.ob-next');
+      await turned(1);
+      assertEq(document.querySelector('.ob-h').textContent, 'Pick a look.', 'page 2 heading');
+      assert(document.querySelector('.ob-swatch[data-value="sepia-dark"]'), 'sepia-dark is offered');
+      assert(document.querySelector('.ob-swatch[data-value="sepia"]'), 'sepia is offered');
+      document.querySelector('.ob-swatch[data-value="nord"]').click();
+      assertEq(Store.prefs.get('app.theme', null), 'nord', 'tapping a swatch writes app.theme');
+      assertEq(document.documentElement.getAttribute('data-apptheme'), 'nord', 'and the page repaints live');
+      assertEq(document.querySelector('.ob-swatch[data-value="nord"]').getAttribute('aria-pressed'), 'true', 'swatch shows pressed');
+      click('.ob-next');
+      await turned(2);
+
+      // Page 3: reading mode.
+      assertEq(document.querySelector('.ob-h').textContent, 'How do you like to read?', 'page 3 heading');
+      assertEq(document.querySelectorAll('.ob-choice[data-value]').length, 3, 'three reading modes');
+      assertEq(document.querySelector('.ob-choice[data-value="paged"]').getAttribute('aria-pressed'), 'true', 'paged is the default selection');
+      for (const [v, t] of [['chapter', 'Scroll'], ['infinite', 'Endless'], ['paged', 'Paged']]) {
+        const b = document.querySelector('.ob-choice[data-value="' + v + '"]');
+        assert(b.textContent.indexOf(t) === 0, v + ' is labelled ' + t);
+        b.click();
+        assertEq(Store.prefs.get('novel.mode', null), v, 'mode ' + v + ' writes novel.mode');
+        assertEq(b.getAttribute('aria-pressed'), 'true', v + ' shows pressed');
+      }
+      Store.prefs.set('novel.mode', 'infinite');
+      click('.ob-back'); await turned(1);
+      click('.ob-next'); await turned(2);
+      assertEq(document.querySelector('.ob-choice[data-value="infinite"]').getAttribute('aria-pressed'), 'true', 'stored mode is preselected');
+      click('.ob-next');
+      await turned(3);
+
+      // Page 4: typeface, size, two-page sample.
+      assertEq(document.querySelector('.ob-h').textContent, 'Pick a typeface and size.', 'page 4 heading');
+      const sample = () => document.querySelector('.ob-sp');
+      const ff = () => getComputedStyle(sample()).fontFamily;
+      const fs = () => parseFloat(getComputedStyle(sample()).fontSize);
+      assertEq(document.querySelectorAll('.ob-face').length, 6, 'six typefaces');
+      assertEq(document.querySelector('.ob-face[data-value="serif"]').getAttribute('aria-pressed'), 'true', 'serif is the default');
+      assertEq(fs(), 19, 'default size is 19');
+      const seen = new Set();
+      for (const v of ['serif', 'sans', 'mono', 'literata', 'atkinson', 'dyslexic']) {
+        document.querySelector('.ob-face[data-value="' + v + '"]').click();
+        assertEq(Store.prefs.get('novel.fontFamily', null), v, 'typeface ' + v + ' writes novel.fontFamily');
+        seen.add(ff());
+      }
+      assertEq(seen.size, 6, 'each typeface gives the sample a different font-family');
+      assert(/OpenDyslexic/.test(ff()), 'dyslexic sample uses OpenDyslexic');
+      document.querySelector('.ob-face[data-value="serif"]').click();
+      const inc = document.querySelector('.ob-size-inc'), dec = document.querySelector('.ob-size-dec');
+      inc.click();
+      assertEq(Store.prefs.get('novel.fontSize', null), 20, 'A+ writes novel.fontSize');
+      assertEq(fs(), 20, 'A+ grows the sample');
+      dec.click(); dec.click();
+      assertEq(Store.prefs.get('novel.fontSize', null), 18, 'A- writes novel.fontSize');
+      assertEq(fs(), 18, 'A- shrinks the sample');
+      for (let i = 0; i < 30; i++) dec.click();
+      assertEq(Store.prefs.get('novel.fontSize', null), 14, 'size clamps at 14');
+      assertEq(dec.disabled, true, 'A- disabled at the minimum');
+      for (let i = 0; i < 40; i++) inc.click();
+      assertEq(Store.prefs.get('novel.fontSize', null), 32, 'size clamps at 32');
+      assertEq(fs(), 32, 'sample at 32');
+      assertEq(inc.disabled, true, 'A+ disabled at the maximum');
+      for (let i = 0; i < 13; i++) dec.click();
+      assertEq(fs(), 19, 'back to 19');
+
+      assertEq(document.querySelectorAll('.ob-sp').length, 2, 'the sample has two pages');
+      assert(document.querySelector('.ob-sp-h'), 'page 1 has a chapter heading');
+      const strip = document.querySelector('.ob-strip');
+      const dots = document.querySelectorAll('.ob-dot');
+      assertEq(dots.length, 2, 'two page dots');
+      assertEq(dots[0].getAttribute('aria-current'), 'true', 'page 1 is current');
+      dots[1].click();
+      await until(() => dots[1].getAttribute('aria-current') === 'true');
+      assertEq(dots[1].getAttribute('aria-current'), 'true', 'dot 2 goes to page 2');
+      await until(() => strip.scrollLeft >= strip.clientWidth - 2);
+      assert(strip.scrollLeft >= strip.clientWidth - 2, 'the strip scrolled to page 2');
+      dots[0].click();
+      await until(() => strip.scrollLeft < 2);
+      assert(strip.scrollLeft < 2, 'dot 1 scrolls back');
+      assertEq(dots[0].getAttribute('aria-current'), 'true', 'page 1 current again');
+      strip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      await until(() => strip.scrollLeft >= strip.clientWidth - 2);
+      assert(strip.scrollLeft >= strip.clientWidth - 2, 'ArrowRight turns to page 2');
+      strip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      await until(() => strip.scrollLeft < 2);
+      assert(strip.scrollLeft < 2, 'ArrowLeft turns back');
+      assertEq(document.querySelector('.ob-root').scrollWidth <= window.innerWidth, true, 'no horizontal overflow');
+
+      click('.ob-next');
+      await turned(4);
+      assert(document.querySelector('svg.ob-mock'), 'page 5 shows the home mock');
+      assert(/My Library/.test(document.querySelector('.ob-copy').textContent), 'page 5 copy names the My Library tab');
+      assert(/Add series/.test(document.querySelector('.ob-copy').textContent), 'page 5 copy names Add series');
+      assertEq(document.querySelector('.ob-stage'), null, 'no opening animation stage');
+      click('.ob-back');
+      await turned(3);
+      click('.ob-next'); await turned(4);
+      click('.ob-next'); await turned(5);
+
+      // Page 6: put it on the home screen (the test page is not installed).
+      assert(/home screen/i.test(document.querySelector('.ob-h').textContent), 'page 6 is the install page');
+      const osBtns = [...document.querySelectorAll('.ob-os .ob-choice')];
+      assertEq(osBtns.map(b => b.textContent.trim()).join(','), 'iPhone,Android', 'iPhone and Android choices');
+      const steps = () => document.querySelector('.ob-install-steps').textContent;
+      osBtns[0].click();
+      assert(/Safari/.test(steps()) && /Add to Home Screen/.test(steps()), 'iPhone steps name Safari and Add to Home Screen');
+      assert(document.querySelector('.ob-install-panel svg.ob-mock-install'), 'iPhone steps come with a drawing');
+      osBtns[1].click();
+      assertEq(osBtns[1].getAttribute('aria-pressed'), 'true', 'Android is selected');
+      assert(/Chrome/.test(steps()) && /Install/.test(steps()), 'Android steps name Chrome and Install');
+      assertEq(document.querySelectorAll('.ob-install-steps li').length, 3, 'three steps');
+      assertEq(document.querySelector('.ob-install-now'), null, 'no Install now button without a browser prompt');
+
+      click('.ob-next'); await turned(6);
+      assertEq(document.querySelector('.ob-next').textContent, 'Start reading', 'last page button');
+      assert(!/—/.test(root().textContent), 'no em dashes in the copy');
+      click('.ob-next');
+      await until(() => !root());
+      assertEq(root(), null, 'Start reading closes the book');
+      assertEq(Store.prefs.get('app.focus', null), 'comics', 'finishing writes the focus');
+      assertEq(Store.prefs.get('app.onboarded', null), true, 'finishing sets app.onboarded');
+      assertEq(document.body.children[0].inert, false, 'the page is no longer inert');
+
+      // Not shown again.
+      assertEq(Onboarding.isDone(), true, 'isDone after onboarding');
+      const before = document.querySelectorAll('.ob-root').length;
+      Onboarding.maybeOffer();
+      assertEq(document.querySelectorAll('.ob-root').length, before, 'maybeOffer is a no-op once onboarded');
+
+      // Older installs with a focus are treated as onboarded.
+      Store.prefs.set('app.onboarded', false);
+      Store.prefs.set('app.focus', 'books');
+      assertEq(Onboarding.isDone(), true, 'an existing app.focus counts as onboarded');
+
+      // Escape = Skip, and the page is inert while open.
+      Store.prefs.set('app.onboarded', false);
+      Store.prefs.set('app.focus', null);
+      Onboarding.open();
+      await opened();
+      assertEq(document.getElementById('log').inert, true, 'the rest of the page is inert while open');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await until(() => !root());
+      assertEq(root(), null, 'Escape skips');
+      assertEq(Store.prefs.get('app.onboarded', null), true, 'skip sets app.onboarded');
+      assertEq(Store.prefs.get('app.focus', null), 'both', 'skip defaults focus to both');
+
+      // Run setup again row.
+      AppSettings.openScreen();
+      const rowBtn = Array.from(document.querySelectorAll('#settings-screen .set-nav-btn')).find(b => /Run setup again/.test(b.textContent));
+      assert(rowBtn, 'Settings has a Run setup again row');
+      rowBtn.click();
+      assert(root(), 'the row opens the setup');
+      await opened();
+      document.querySelector('.ob-skip').click();
+      assertEq(Store.prefs.get('app.focus', null), 'both', 'skipping a re-run keeps the earlier focus');
+
+      const summary = document.getElementById('summary');
+      summary.textContent = results.failed === 0 ? 'ALL GREEN — ' + results.passed + ' assertions'
+        : results.failed + ' FAILED / ' + results.passed + ' passed';
+      summary.className = results.failed === 0 ? 'pass' : 'fail';
+      document.title = (results.failed === 0 ? 'PASS' : 'FAIL') + ' — Onboarding test harness';
+      return results;
+    })().catch(e => { report(false, 'harness threw', String(e && e.stack || e)); document.title = 'FAIL — Onboarding test harness'; });
+  </script>
+</body>
+</html>

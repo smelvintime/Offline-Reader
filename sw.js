@@ -6,7 +6,7 @@
 // v5.08 without a bump and reached nobody; the code was right and the readers
 // still had the bug. If you touched styles.css, css/**, or any js/** file in
 // the list below, this line changes too.
-const CACHE_NAME = 'cbz-reader-v5.91';
+const CACHE_NAME = 'cbz-reader-v6.08';
 
 // The app shell — precached on install so the PWA opens with no network at all.
 const SHELL_ASSETS = [
@@ -21,12 +21,14 @@ const SHELL_ASSETS = [
   './css/sources.css',
   './css/settings.css',
   './css/voice.css',
+  './css/onboarding.css',
   './js/config.js',
   './js/platform.js',
   './js/store.js',
   './js/covers.js',
   './js/image-zoom.js',
   './js/reader.js',
+  './js/voice-loader.js',
   './js/novel-voice.js',
   './js/novel-voice-worker.js',
   './js/voice-native-tokenizer.mjs',
@@ -36,6 +38,7 @@ const SHELL_ASSETS = [
   './js/thoughts.js',
   './js/sources.js',
   './js/settings.js',
+  './js/onboarding.js',
   './js/catalogue.js',
   './manifest.json',
   './icon.svg',

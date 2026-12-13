@@ -60,9 +60,8 @@
   let searchQuery  = '';
   let progressRows = [];
   let navStack     = [];          // screen ids, for goBack()
-  // The library root a reader returns to. The web build starts on the offline
-  // reader ('upload-screen'); "Switch to Online Library" moves it to the
-  // catalogue home and "Offline Reader" moves it back. Native stays on home.
+  // The library root a reader returns to. Always the catalogue home now.
+  // (Retired: the web build used to start on the offline reader, 'upload-screen'.)
   let homeId       = 'home-screen';
   let domReady     = false;
   let booted       = false;
@@ -1324,7 +1323,7 @@
 
     // The focus first-run hook (PLAN7 §2.1): called exactly once, after the
     // first successful home render, guarded — settings.js owns the sheet and
-    // itself declines on the upload-screen boot path and once a focus has
+    // itself declines once a focus has
     // ever been chosen. With js/settings.js deleted nothing happens at all.
     if (!focusHookFired) {
       focusHookFired = true;
@@ -1741,7 +1740,7 @@
     // absent the comics state simply offers one door instead of two.
     if (tab === 'library') {
       dom.emptyTitle.textContent = 'Your library is empty';
-      dom.emptyBody.textContent = 'No series yet — open an EPUB, TXT or CBZ from this device, or paste a link to one you already read. The tutorial book on the All tab shows the ropes.';
+      dom.emptyBody.textContent = 'Nothing here yet. Add a file (EPUB, TXT, CBZ) from this device, or paste a link to a series you already read.';
       dom.emptyAction.textContent = 'Add a series';
       dom.emptyAction.style.display = 'inline-flex';
       dom.emptyAction.onclick = openImporter;
@@ -1749,7 +1748,7 @@
     }
     if (tab === 'lightnovel') {
       dom.emptyTitle.textContent = 'No books yet';
-      dom.emptyBody.textContent = 'No books here yet. Import an EPUB or TXT from this device, or start with the tutorial book, “We Are Readers Here”.';
+      dom.emptyBody.textContent = 'No books yet. Add an EPUB or TXT from this device.';
       dom.emptyAction.textContent = 'Add a series';
       dom.emptyAction.style.display = 'inline-flex';
       dom.emptyAction.onclick = openImporter;
@@ -1757,7 +1756,7 @@
     }
     if (tab === 'manga' || tab === 'manhwa') {
       dom.emptyTitle.textContent = 'No comics yet';
-      dom.emptyBody.textContent = 'No comics here yet. Bring your own — add a source you like, or import CBZ files.';
+      dom.emptyBody.textContent = 'No comics yet. Add a source you like, or import CBZ files.';
       const hasSources = !!(window.Sources && typeof window.Sources.openScreen === 'function');
       if (hasSources) {
         dom.emptyAction.textContent = 'Add a source';
@@ -1779,7 +1778,14 @@
     }
     const label = (TABS.find(function (t) { return t.id === tab; }) || {}).label || 'series';
     dom.emptyTitle.textContent = 'Nothing here yet';
-    dom.emptyBody.textContent = 'No ' + label.toLowerCase() + ' in this catalogue. Try the All tab, or add a series of your own.';
+    if (tab === 'all') {
+      dom.emptyBody.textContent = 'Add a file (EPUB, TXT, CBZ) from this device, or paste a link to a series.';
+      dom.emptyAction.textContent = 'Add a series';
+      dom.emptyAction.style.display = 'inline-flex';
+      dom.emptyAction.onclick = openImporter;
+      return;
+    }
+    dom.emptyBody.textContent = 'No ' + label.toLowerCase() + ' yet. Try the All tab, or add a series of your own.';
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -2405,7 +2411,7 @@
       return;
     }
     bookImportBusy = true;
-    const back = liveScreen() === 'home-screen' ? 'home-screen' : 'upload-screen';
+    const back = 'home-screen'; // Retired: was 'upload-screen' when not on home
     const lt = document.getElementById('loading-text');
     window.showScreen('loading-screen');
     let first = null;
@@ -2436,8 +2442,8 @@
     const chapter = (p && chapters.find(function (c) { return c.id === p.chapterId; })) || chapters[0];
     if (!chapter) { toast('No chapters in ' + series.title + '.'); return; }
     currentSeries = null; // a shelf book has no details screen behind it
-    navStack = [back || 'upload-screen'];
-    await openChapter(series, chapter, { resume: p, backTo: back || 'upload-screen' });
+    navStack = [back || 'home-screen'];
+    await openChapter(series, chapter, { resume: p, backTo: back || 'home-screen' });
   }
 
   let shelfRender = 0;
@@ -2478,7 +2484,7 @@
       row.appendChild(info);
       row.appendChild(el('span', 'library-date', p ? 'Continue' : 'Start'));
       row.setAttribute('aria-label', (p ? 'Continue ' : 'Start ') + s.title);
-      row.addEventListener('click', function () { openBookFromShelf(s, 'upload-screen'); });
+      row.addEventListener('click', function () { openBookFromShelf(s, 'home-screen'); });
       box.appendChild(row);
     });
     box.classList.remove('hidden');
@@ -2502,11 +2508,12 @@
     navStack = [homeId];
     activeImageSession = null;
     window.readerOrigin = 'upload';
-    if (homeId === 'upload-screen') {
-      window.showScreen('upload-screen');
-      renderOfflineShelf();
-      return;
-    }
+    // Retired: online home is the only start screen. Kept for possible return.
+    // if (homeId === 'upload-screen') {
+    //   window.showScreen('upload-screen');
+    //   renderOfflineShelf();
+    //   return;
+    // }
     window.showScreen('home-screen');
     renderHome();
     // Progress was last read at boot, so the Continue rail would otherwise show
@@ -2545,14 +2552,15 @@
       refreshSeriesProgress();
       return;
     }
-    if (prev === 'upload-screen') {
-      navStack = ['upload-screen'];
-      activeImageSession = null;
-      window.readerOrigin = 'upload';
-      window.showScreen('upload-screen');
-      renderOfflineShelf();
-      return;
-    }
+    // Retired: online home is the only start screen. Kept for possible return.
+    // if (prev === 'upload-screen') {
+    //   navStack = ['upload-screen'];
+    //   activeImageSession = null;
+    //   window.readerOrigin = 'upload';
+    //   window.showScreen('upload-screen');
+    //   renderOfflineShelf();
+    //   return;
+    // }
     goHome();
   }
 
@@ -2740,13 +2748,14 @@
       });
     }
 
-    const offline = document.getElementById('go-offline-btn');
-    if (offline) offline.addEventListener('click', function () {
-      if (!isNativeApp()) homeId = 'upload-screen';
-      navStack = ['upload-screen'];
-      window.showScreen('upload-screen');
-      renderOfflineShelf();
-    });
+    // Retired: online home is the only start screen. Kept for possible return.
+    // const offline = document.getElementById('go-offline-btn');
+    // if (offline) offline.addEventListener('click', function () {
+    //   if (!isNativeApp()) homeId = 'upload-screen';
+    //   navStack = ['upload-screen'];
+    //   window.showScreen('upload-screen');
+    //   renderOfflineShelf();
+    // });
 
     // Progress sampling for the image reader.
     window.addEventListener('scroll', function () { syncImageProgress(false); }, { passive: true });
@@ -2806,14 +2815,16 @@
     // always works, so the user keeps browsing and only the badge changes.
     window.addEventListener('offline', function () {
       const screen = document.body.dataset.screen;
-      if (!isNativeApp() && (screen === 'home-screen' || screen === 'series-screen')) {
-        homeId = 'upload-screen';
-        navStack = ['upload-screen'];
-        window.showScreen('upload-screen');
-        renderOfflineShelf();
-        const b = document.getElementById('offline-reader-badge');
-        if (b) b.classList.add('visible');
-      }
+      // Retired: online home is the only start screen, so losing the network
+      // only changes the badge. Kept for possible return.
+      // if (!isNativeApp() && (screen === 'home-screen' || screen === 'series-screen')) {
+      //   homeId = 'upload-screen';
+      //   navStack = ['upload-screen'];
+      //   window.showScreen('upload-screen');
+      //   renderOfflineShelf();
+      //   const b = document.getElementById('offline-reader-badge');
+      //   if (b) b.classList.add('visible');
+      // }
       const badge = document.getElementById('offline-badge');
       if (badge) badge.classList.add('visible');
     });
@@ -2883,7 +2894,12 @@
     // false at cold start, and the "online" branch's catalogue is a bundled
     // local file that loads with the radios off. Native always boots to home;
     // real connectivity loss shows as badge state, never as a screen swap.
-    if (isNativeApp()) {
+    // Retired: online home is the only start screen; web boots like native.
+    // The old web branch is kept below for possible return.
+    window.showScreen('home-screen');
+    navStack = ['home-screen'];
+    await refresh();
+    /* if (isNativeApp()) {
       window.showScreen('home-screen');
       navStack = ['home-screen'];
       await refresh();
@@ -2901,6 +2917,10 @@
         if (badge) badge.classList.add('visible');
       }
       await refresh();
+    } */
+    if (!isNativeApp() && !navigator.onLine) {
+      const badge = document.getElementById('offline-badge');
+      if (badge) badge.classList.add('visible');
     }
   }
 

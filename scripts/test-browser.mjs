@@ -18,6 +18,7 @@ const DESKTOP = { label: 'desktop', width: 1440, height: 900 };
 const definitions = {
   platform:       { name: 'platform' },
   settings:       { name: 'settings' },
+  onboarding:     { name: 'onboarding' },
   catalogue:      { name: 'catalogue', path: '/index.html', layout: true, viewports: [MOBILE, DESKTOP] },
   'image-zoom':   { name: 'image-zoom' },
   'image-reader': { name: 'image-reader', layout: true, viewports: [MOBILE, DESKTOP] },
@@ -38,7 +39,7 @@ function layoutResult(assertions) {
 
 async function checkLayout(page, suite, viewport) {
   if (suite === 'catalogue') {
-    // The web build boots to the offline reader; the check shows home itself.
+    // Web and native both boot to home; showScreen below is a belt and braces.
     await page.waitForSelector('#home-screen', { state: 'attached' });
     return page.evaluate(({ desktop }) => {
       if (typeof window.showScreen === 'function') window.showScreen('home-screen');
@@ -143,7 +144,7 @@ try {
   const requested = process.argv.slice(2);
   const suiteNames = requested.length
     ? requested
-    : ['platform', 'settings', 'catalogue', 'image-zoom', 'image-reader', 'novel-reader', 'novel-voice', 'voice-worker', 'importer'];
+    : ['platform', 'settings', 'onboarding', 'catalogue', 'image-zoom', 'image-reader', 'novel-reader', 'novel-voice', 'voice-worker', 'importer'];
   for (const suiteName of suiteNames) {
     const definition = definitions[suiteName];
     if (!definition) throw Error(`Unknown browser suite: ${suiteName}`);

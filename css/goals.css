@@ -36,8 +36,8 @@
   --gl-border-soft: var(--border-soft, rgba(255, 255, 255, 0.06));
   --gl-accent:      var(--accent, #6366f1);
   --gl-accent-ink:  var(--accent-ink, #a5b4fc);
-  --gl-accent-soft: rgba(99, 102, 241, 0.14);
-  --gl-accent-line: rgba(99, 102, 241, 0.42);
+  --gl-accent-soft: color-mix(in srgb, var(--accent, #d99a5b) 14%, transparent);
+  --gl-accent-line: color-mix(in srgb, var(--accent, #d99a5b) 42%, transparent);
   --gl-text:        var(--text, #f0f0f0);
   --gl-muted:       var(--muted, #a0a0a0);
   --gl-ok:          var(--ok, #34d399);    /* met goals — the .cat-ok green family */

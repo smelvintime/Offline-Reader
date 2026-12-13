@@ -978,9 +978,9 @@
     try {
       if (window.Store && window.Store.prefs) v = window.Store.prefs.get('app.theme', null);
     } catch (e) {}
-    // Validated on read like every pref: anything unknown is the dark default.
+    // Validated on read like every pref: anything unknown is the default (cream).
     if (v === 'custom' || LIGHT_APP_THEMES.indexOf(v) !== -1 || DARK_APP_THEMES.indexOf(v) !== -1) return v;
-    return 'dark';
+    return 'cream';
   }
 
   // Capacitor style names are about the BAR, not the text: 'DARK' = dark bar,

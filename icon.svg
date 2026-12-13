@@ -1,26 +1,17 @@
-
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Deep Dark Background matching the app theme -->
-  <rect width="512" height="512" fill="#0a0a0a" rx="115"/>
-  
-  <!-- Electric Indigo Accent Group (#6366F1) -->
-  <g fill="#6366f1">
-    <!-- Ambient Glow Diamond -->
-    <path d="M256 48 L464 256 L256 464 L48 256 Z" opacity="0.05"/>
-    
-    <!-- Outer Diamond -->
+  <!-- Cream background, the app's default theme (--bg #faf3e3) -->
+  <rect width="512" height="512" fill="#faf3e3" rx="115"/>
+
+  <!-- Gold accent (--accent #8a6d1f), the same mark as the in-app logo -->
+  <g fill="#8a6d1f">
+    <!-- Outer diamond -->
     <path d="M256 112 L400 256 L256 400 L112 256 Z" opacity="0.8"/>
-    
-    <!-- Hollow Background Cutout -->
-    <path d="M256 144 L368 256 L256 368 L144 256 Z" fill="#0a0a0a"/>
-    
-    <!-- Inner Core Diamond -->
-    <path d="M256 176 L336 256 L256 336 L176 256 Z" opacity="1"/>
-    
-    <!-- Flanking Accent Diamonds -->
+    <!-- Hollow cutout -->
+    <path d="M256 144 L368 256 L256 368 L144 256 Z" fill="#faf3e3"/>
+    <!-- Inner core diamond -->
+    <path d="M256 176 L336 256 L256 336 L176 256 Z"/>
+    <!-- Flanking diamonds -->
     <path d="M72 256 L104 288 L136 256 L104 224 Z" opacity="0.5"/>
     <path d="M376 256 L408 288 L440 256 L408 224 Z" opacity="0.5"/>
   </g>
 </svg>
-
-

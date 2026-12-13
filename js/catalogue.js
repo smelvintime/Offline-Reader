@@ -1741,7 +1741,7 @@
     // absent the comics state simply offers one door instead of two.
     if (tab === 'library') {
       dom.emptyTitle.textContent = 'Your library is empty';
-      dom.emptyBody.textContent = 'No series yet — open an EPUB, TXT or CBZ from this device, or paste a link to one you already read. The tutorial book on the All tab shows the ropes.';
+      dom.emptyBody.textContent = 'Nothing here yet. Add a file (EPUB, TXT, CBZ) from this device, or paste a link to a series you already read.';
       dom.emptyAction.textContent = 'Add a series';
       dom.emptyAction.style.display = 'inline-flex';
       dom.emptyAction.onclick = openImporter;
@@ -1749,7 +1749,7 @@
     }
     if (tab === 'lightnovel') {
       dom.emptyTitle.textContent = 'No books yet';
-      dom.emptyBody.textContent = 'No books here yet. Import an EPUB or TXT from this device, or start with the tutorial book, “We Are Readers Here”.';
+      dom.emptyBody.textContent = 'No books yet. Add an EPUB or TXT from this device.';
       dom.emptyAction.textContent = 'Add a series';
       dom.emptyAction.style.display = 'inline-flex';
       dom.emptyAction.onclick = openImporter;

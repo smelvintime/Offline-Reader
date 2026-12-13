@@ -623,7 +623,13 @@
     bar.setAttribute('aria-valuemax', '100');
     bar.appendChild(el('i'));
     status.append(statusLine, bar);
-    footer.append(prevCh, status, nextCh);
+    // Auto-scroll toggle (ported from the image reader): appended at the right
+    // end so the status element in the middle is left alone.
+    const asToggle = iconBtn('Auto-scroll', 'autoscroll');
+    asToggle.classList.add('nv-as-toggle');
+    asToggle.setAttribute('aria-pressed', 'false');
+    asToggle.querySelector('svg').setAttribute('stroke-width', '2');
+    footer.append(prevCh, status, nextCh, asToggle);
     root.appendChild(footer);
 
     // ── Chapter picker (same shape as the image reader's chapter sheet) ───
@@ -644,6 +650,24 @@
     pickerModal.append(pickerHead, pickerList);
     picker.appendChild(pickerModal);
     root.appendChild(picker);
+    // Floating auto-scroll bar: same layout as the image reader's pill.
+    const asBar = el('div', 'nv-as-bar');
+    asBar.setAttribute('role', 'toolbar');
+    asBar.setAttribute('aria-label', 'Auto-scroll');
+    const asModeBtn = el('button', 'nv-as-btn nv-as-mode');
+    const asDivider = el('div', 'nv-as-divider');
+    const asSlower = el('button', 'nv-as-btn', '\u2212');
+    const asPlay = el('button', 'nv-as-btn nv-as-play');
+    const asLabel = el('span', 'nv-as-label');
+    const asFaster = el('button', 'nv-as-btn', '+');
+    [asModeBtn, asSlower, asPlay, asFaster].forEach(function (b) { b.type = 'button'; });
+    asModeBtn.setAttribute('aria-label', 'Scroll style');
+    asSlower.setAttribute('aria-label', 'Slower');
+    asFaster.setAttribute('aria-label', 'Faster');
+    asPlay.setAttribute('aria-label', 'Start auto-scroll');
+    asLabel.setAttribute('role', 'status');
+    asBar.append(asModeBtn, asDivider, asSlower, asPlay, asLabel, asFaster);
+    root.appendChild(asBar);
 
     // ── Scrim + settings sheet ────────────────────────────────────────────
     const scrim = el('div', 'nv-scrim');
@@ -667,6 +691,7 @@
       header, back, homeBtn, title, subtitle, listenBtn, fsBtn, settingsBtn,
       footer, prevCh, nextCh, statusBtn: status, statusLine, bar,
       picker, pickerTitle, pickerClose, pickerList,
+      asToggle, asBar, asModeBtn, asDivider, asSlower, asPlay, asLabel, asFaster,
       scrim, sheet, toast,
     });
 
@@ -700,6 +725,8 @@
     // Browser full screen, and the way back out of it.
     expand: 'M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15',
     shrink: 'M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20',
+    // Double chevron: the image reader's auto-scroll glyph.
+    autoscroll: 'M7 13l5 5 5-5M7 6l5 5 5-5',
   };
 
   function fullscreenApi() {
@@ -1486,7 +1513,7 @@
   // it true, so Tab and the virtual cursor cannot wander into the prose behind
   // an open sheet.
   function setBackdropInert(on) {
-    [dom.viewport, dom.zones, dom.header, dom.footer].forEach(function (n) { if (n) n.inert = !!on; });
+    [dom.viewport, dom.zones, dom.header, dom.footer, dom.asBar].forEach(function (n) { if (n) n.inert = !!on; });
   }
 
   /**
@@ -1537,6 +1564,7 @@
 
   function openSheet() {
     closePicker();
+    stopAutoscroll();
     // The voice sheet (§2.14) docks in the same modal slot. Do not even call
     // into its controller unless its sheet is actually the current owner: an
     // Aa tap has no reason to wake or otherwise touch voice settings.
@@ -1617,6 +1645,7 @@
     if (!state.open || !dom.picker || !state.chapters.length) return;
     if (pickerVisible()) { closePicker(); return; }
     closeSheet();
+    stopAutoscroll();
     try {
       if (voiceSheetVisible() && window.NovelVoice && typeof window.NovelVoice.closeSheet === 'function') window.NovelVoice.closeSheet();
     } catch (e) { /* an accessory must not block the picker */ }
@@ -2658,6 +2687,12 @@
   }
 
   function toggleChrome(force) {
+    // A tap while auto-scroll runs stops it and brings the chrome back, the way
+    // the image reader does. Explicit calls (force given) are not taps.
+    if (force === undefined && asRunning) {
+      stopAutoscroll();
+      force = false;
+    }
     const hide = force === undefined ? !chromeHidden() : !!force;
     dom.root.classList.toggle('nv-chrome-hidden', hide);
     // One call covers both directions: arming is a no-op while the chrome is
@@ -2703,7 +2738,7 @@
     if (dom.header && dom.header.contains(a)) return true;
     if (dom.footer && dom.footer.contains(a)) return true;
     // The voice transport is chrome too (§2.14); it just lives outside both.
-    return !!(a.closest && a.closest('#novel-screen .vc-bar'));
+    return !!(a.closest && a.closest('#novel-screen .vc-bar, #novel-screen .nv-as-bar'));
   }
 
   // Deciding this needs the root's box, which is a layout read, and pointermove
@@ -3203,6 +3238,8 @@
   // on the same sentence. Paged and single-chapter scroll hold exactly one
   // chapter; endless keeps a window centred on where the reader actually is.
   function rebuildForMode(anchor) {
+    stopAutoscroll();
+    syncAutoscrollUI();
     const anchorId = anchor && anchor.chapterId;
     const anchorIdx = anchorId != null ? chapterIndexOf(anchorId) : -1;
     if (anchorIdx >= 0) state.chIndex = anchorIdx;
@@ -3242,6 +3279,262 @@
     return existing && Array.isArray(existing.blocks)
       ? [makeEntry({ chapter: existing.chapter, blocks: existing.blocks, wordCount: existing.wordCount })]
       : [];
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Auto-scroll (ported from the image reader, js/reader.js)
+  //
+  // Scroll modes: smooth drifts at a fixed speed; jump moves ~70% of the
+  // viewport every N seconds with the same cubic ease-out. Paged mode has
+  // nothing to drift, so "jump" there is an automatic page turn every N seconds
+  // through the reader's own nextPage (progress, chapter rollover and the page
+  // animation pref all come along for free). What scrolls is dom.viewport.
+  // Speed, style and interval persist in the app-level pref 'novel.autoscroll'.
+  // Nothing here survives close(): stopAutoscroll() clears the frame and timer.
+  // ─────────────────────────────────────────────────────────────────────────
+
+  const AS_KEY = 'novel.autoscroll';
+  const AS_JUMP_LEVELS = [8, 6, 4, 3, 2, 1.5, 1, 0.75, 0.5];   // seconds between jumps
+  const AS_SPEED_LEVELS = [1.0, 1.6, 2.5, 4.0, 6.0, 9.0, 13.0, 18.0];
+  const AS_JUMP_MS = 250;
+  const AS_END_PATIENCE_MS = 4000;  // endless: how long to wait for the next chapter
+  let asBarOpen = false;
+  let asRunning = false;
+  let asScrollMode = 'smooth';
+  let asSpeedIdx = 3;
+  let asJumpIdx = 3;
+  let asRaf = 0;
+  let asTimer = 0;
+  let asLastT = 0;
+  let asAcc = 0;
+  let asJumping = false;
+  let asJumpStartY = 0, asJumpTargetY = 0, asJumpStartT = 0;
+  let asEndSince = 0;
+
+  function readAutoscrollPref() {
+    const s = appGet(AS_KEY, null);
+    if (!s || typeof s !== 'object') return;
+    if (Number.isInteger(s.speedIdx) && s.speedIdx >= 0 && s.speedIdx < AS_SPEED_LEVELS.length) asSpeedIdx = s.speedIdx;
+    if (Number.isInteger(s.jumpIdx) && s.jumpIdx >= 0 && s.jumpIdx < AS_JUMP_LEVELS.length) asJumpIdx = s.jumpIdx;
+    if (s.mode === 'smooth' || s.mode === 'jump') asScrollMode = s.mode;
+  }
+
+  function saveAutoscroll() {
+    appSet(AS_KEY, { speedIdx: asSpeedIdx, mode: asScrollMode, jumpIdx: asJumpIdx });
+  }
+
+  // Paged mode only has the timed behaviour, whatever style was last chosen.
+  function asTimed() { return state.mode === 'paged' || asScrollMode === 'jump'; }
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function asSvg(size, fill, parts) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('width', String(size)); svg.setAttribute('height', String(size));
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    if (fill) svg.setAttribute('fill', 'currentColor');
+    else {
+      svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2.5');
+      svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+    }
+    parts.forEach(function (p) {
+      const n = document.createElementNS(SVG_NS, p[0]);
+      Object.keys(p[1]).forEach(function (k) { n.setAttribute(k, p[1][k]); });
+      svg.appendChild(n);
+    });
+    return svg;
+  }
+  function asLine(x1, y1, x2, y2) { return ['line', { x1: x1, y1: y1, x2: x2, y2: y2 }]; }
+
+  function syncAutoscrollUI() {
+    if (!dom.asBar) return;
+    const timed = asTimed();
+    dom.root.classList.toggle('nv-as-open', asBarOpen);
+    dom.asToggle.setAttribute('aria-pressed', String(asBarOpen));
+    dom.asBar.classList.toggle('nv-as-paged', state.mode === 'paged');
+    dom.asBar.classList.toggle('nv-as-jump', asScrollMode === 'jump');
+    dom.asBar.classList.toggle('nv-as-voice', !!(window.NovelVoice && window.NovelVoice.isActive && window.NovelVoice.isActive()));
+
+    // Mode button shows the style it is currently in, like the image reader.
+    dom.asModeBtn.textContent = '';
+    dom.asModeBtn.appendChild(asScrollMode === 'smooth'
+      ? asSvg(18, false, [asLine(12, 5, 12, 19), ['polyline', { points: '19 12 12 19 5 12' }]])
+      : asSvg(18, false, [asLine(12, 4, 12, 16), ['polyline', { points: '16 12 12 16 8 12' }], asLine(6, 20, 18, 20)]));
+    dom.asModeBtn.setAttribute('aria-label', 'Scroll style: ' + (asScrollMode === 'smooth' ? 'smooth' : 'jump'));
+    dom.asModeBtn.hidden = state.mode === 'paged';
+    dom.asDivider.hidden = state.mode === 'paged';
+
+    dom.asPlay.textContent = '';
+    dom.asPlay.appendChild(asRunning
+      ? asSvg(16, true, [['path', { d: 'M6 19h4V5H6v14zm8-14v14h4V5h-4z' }]])
+      : asSvg(16, true, [['path', { d: 'M5 3l14 9-14 9V3z' }]]));
+    if (!asRunning) dom.asPlay.firstChild.style.transform = 'translateX(1px)';
+    dom.asPlay.setAttribute('aria-label', asRunning ? 'Pause auto-scroll' : 'Start auto-scroll');
+
+    // Speed label: dots-and-bars for smooth, seconds for the timed styles.
+    const label = dom.asLabel;
+    label.textContent = '';
+    if (timed) {
+      label.textContent = AS_JUMP_LEVELS[asJumpIdx] + 's';
+    } else {
+      const diff = asSpeedIdx - 3;
+      if (diff === 0) label.textContent = '•';
+      else if (diff === 4) label.textContent = 'IV';
+      else {
+        const count = Math.abs(diff), spacing = 5;
+        const start = 12 - ((count - 1) * spacing / 2);
+        const lines = [];
+        for (let i = 0; i < count; i++) {
+          const pos = start + i * spacing;
+          lines.push(diff < 0 ? asLine(7, pos, 17, pos) : asLine(pos, 7, pos, 17));
+        }
+        const svg = asSvg(24, false, lines);
+        svg.setAttribute('stroke-width', '2.5');
+        svg.style.display = 'block';
+        label.appendChild(svg);
+      }
+    }
+    label.setAttribute('aria-label', timed
+      ? 'Every ' + AS_JUMP_LEVELS[asJumpIdx] + ' seconds'
+      : 'Speed ' + (asSpeedIdx + 1) + ' of ' + AS_SPEED_LEVELS.length);
+  }
+
+  function toggleAutoscrollBar() {
+    asBarOpen = !asBarOpen;
+    if (!asBarOpen) stopAutoscroll();
+    syncAutoscrollUI();
+  }
+
+  function setAutoscrollMode(m) {
+    asScrollMode = m;
+    saveAutoscroll();
+    if (asRunning) { stopAutoscrollLoops(); asLastT = 0; asJumping = false; kickAutoscroll(); }
+    syncAutoscrollUI();
+  }
+
+  function stepAutoscrollSpeed(dir) {
+    if (asTimed()) asJumpIdx = clamp(asJumpIdx + dir, 0, AS_JUMP_LEVELS.length - 1);
+    else asSpeedIdx = clamp(asSpeedIdx + dir, 0, AS_SPEED_LEVELS.length - 1);
+    saveAutoscroll();
+    // A pending wait holds the old interval; replace it so the change shows.
+    if (asRunning) { stopAutoscrollLoops(); asJumping = false; asLastT = 0; kickAutoscroll(); }
+    syncAutoscrollUI();
+  }
+
+  function stopAutoscrollLoops() {
+    if (asRaf) { cancelAnimationFrame(asRaf); asRaf = 0; }
+    if (asTimer) { clearTimeout(asTimer); asTimer = 0; }
+  }
+
+  function startAutoscroll() {
+    if (asRunning || !state.open) return;
+    if (window.NovelVoice && window.NovelVoice.isActive && window.NovelVoice.isActive()) {
+      toast('Stop listening to use auto-scroll.');
+      return;
+    }
+    asRunning = true; asLastT = 0; asAcc = 0; asJumping = false; asEndSince = 0;
+    // The reader gets out of the way, as in the image reader. A tap brings the
+    // chrome back and stops the run (toggleChrome).
+    toggleChrome(true);
+    kickAutoscroll();
+    syncAutoscrollUI();
+  }
+
+  function stopAutoscroll() {
+    if (!asRunning && !asRaf && !asTimer) return;
+    const was = asRunning;
+    asRunning = false;
+    asJumping = false;
+    stopAutoscrollLoops();
+    if (was) syncAutoscrollUI();
+  }
+
+  function kickAutoscroll() {
+    if (state.mode === 'paged') scheduleAutoTurn();
+    else if (asScrollMode === 'jump') scheduleAutoJump();
+    else asRaf = requestAnimationFrame(autoscrollStep);
+  }
+
+  // True when there is nothing further to scroll to. In endless mode the bottom
+  // of the stack is not the end of the book while more chapters are still to be
+  // appended, so wait a while for the observer to bring them in.
+  function autoscrollAtEnd(now) {
+    const v = dom.viewport;
+    if (v.scrollTop + v.clientHeight < v.scrollHeight - 2) { asEndSince = 0; return false; }
+    if (state.mode === 'infinite' && state.stack.length) {
+      const last = state.stack[state.stack.length - 1];
+      const i = chapterIndexOf(last.chapter.id);
+      if (i >= 0 && i < state.chapters.length - 1) {
+        if (!asEndSince) asEndSince = now;
+        return now - asEndSince > AS_END_PATIENCE_MS;
+      }
+    }
+    return true;
+  }
+
+  function autoscrollStep(ts) {
+    asRaf = 0;
+    if (!asRunning || !state.open || document.hidden) return;
+    if (window.NovelVoice && window.NovelVoice.isActive && window.NovelVoice.isActive()) { stopAutoscroll(); return; }
+    const v = dom.viewport;
+    if (!asLastT) asLastT = ts;
+
+    if (asScrollMode === 'smooth') {
+      const dt = ts - asLastT;
+      asLastT = ts;
+      asAcc += (AS_SPEED_LEVELS[asSpeedIdx] / 16.6) * dt;
+      if (asAcc >= 1) {
+        const px = Math.floor(asAcc);
+        v.scrollTop += px;
+        asAcc -= px;
+      }
+    } else if (asJumping) {
+      const progress = Math.min((ts - asJumpStartT) / AS_JUMP_MS, 1);
+      const ease = 1 - Math.pow(1 - progress, 3);
+      v.scrollTop = asJumpStartY + (asJumpTargetY - asJumpStartY) * ease;
+      if (progress >= 1) { asJumping = false; asLastT = ts; }
+    } else {
+      scheduleAutoJump();
+      return;
+    }
+
+    if (autoscrollAtEnd(ts)) { stopAutoscroll(); return; }
+    asRaf = requestAnimationFrame(autoscrollStep);
+  }
+
+  // The wait between jumps is a timer, not a frame loop, so a phone is not kept
+  // awake watching a clock.
+  function scheduleAutoJump() {
+    clearTimeout(asTimer);
+    asTimer = setTimeout(function () {
+      asTimer = 0;
+      if (!asRunning || !state.open || asScrollMode !== 'jump' || state.mode === 'paged') return;
+      if (document.hidden) { stopAutoscroll(); return; }
+      if (autoscrollAtEnd(performance.now())) { stopAutoscroll(); return; }
+      const v = dom.viewport;
+      asJumping = true;
+      asJumpStartT = performance.now();
+      asJumpStartY = v.scrollTop;
+      asJumpTargetY = asJumpStartY + v.clientHeight * 0.70;
+      asRaf = requestAnimationFrame(autoscrollStep);
+    }, AS_JUMP_LEVELS[asJumpIdx] * 1000);
+  }
+
+  function scheduleAutoTurn() {
+    clearTimeout(asTimer);
+    asTimer = setTimeout(function () {
+      asTimer = 0;
+      if (!asRunning || !state.open || state.mode !== 'paged') return;
+      if (document.hidden) { stopAutoscroll(); return; }
+      if (window.NovelVoice && window.NovelVoice.isActive && window.NovelVoice.isActive()) { stopAutoscroll(); return; }
+      if (state.page >= state.pageCount - 1 && state.chIndex >= state.chapters.length - 1) {
+        stopAutoscroll();
+        return;
+      }
+      nextPage();
+      if (asRunning) scheduleAutoTurn();
+    }, AS_JUMP_LEVELS[asJumpIdx] * 1000);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -3322,6 +3615,18 @@
     on(document, 'keydown', onKeyDown);
     on(dom.viewport, 'scroll', onScroll, { passive: true });
 
+    // Auto-scroll: its own controls, and the reader taking the page back.
+    on(dom.asToggle, 'click', toggleAutoscrollBar);
+    on(dom.asModeBtn, 'click', function () { setAutoscrollMode(asScrollMode === 'smooth' ? 'jump' : 'smooth'); });
+    on(dom.asPlay, 'click', function () { asRunning ? stopAutoscroll() : startAutoscroll(); });
+    on(dom.asFaster, 'click', function () { stepAutoscrollSpeed(1); });
+    on(dom.asSlower, 'click', function () { stepAutoscrollSpeed(-1); });
+    ['wheel', 'touchstart', 'pointerdown'].forEach(function (t) {
+      on(dom.viewport, t, stopAutoscroll, { passive: true });
+      on(dom.zones, t, stopAutoscroll, { passive: true });
+    });
+    on(document, 'visibilitychange', function () { if (document.hidden) stopAutoscroll(); });
+
     // Swipe / drag-to-turn.
     on(dom.zones, 'pointerdown', onPointerDown);
     on(dom.zones, 'pointermove', onPointerMove);
@@ -3359,6 +3664,8 @@
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (typeof e.key !== 'string') return;
+    // Any key is the reader taking over (Shift/Tab alone are not navigation).
+    if (asRunning && e.key !== 'Shift' && e.key !== 'Tab') stopAutoscroll();
 
     switch (e.key) {
       case 'Escape':
@@ -3783,6 +4090,10 @@
       // Same contract as the cap above: read once per session, never per frame.
       immersive = readImmersive();
       immersiveAtEdge = false;
+      stopAutoscroll();
+      asBarOpen = false;
+      readAutoscrollPref();
+      syncAutoscrollUI();
       closeSheet();
       closePicker();
       applyProgressPref();
@@ -3855,6 +4166,8 @@
       // Stop narration before anything is torn down — the voice module reads
       // the reader's state to clean up its highlight.
       voiceNotify('close');
+      stopAutoscroll();
+      asBarOpen = false;
       progressDirty = true;
       flushProgress();
       state.open = false;

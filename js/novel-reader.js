@@ -1909,8 +1909,8 @@
     ['path',   { d: 'M90 0L98 8L90 16L82 8L90 0Z', opacity: '0.9' }],
     ['circle', { cx: '60',  cy: '8', r: '2', opacity: '0.5' }],
     ['circle', { cx: '120', cy: '8', r: '2', opacity: '0.5' }],
-    ['rect',   { x: '10',  y: '7.5', width: '30', height: '1', opacity: '0.3' }],
-    ['rect',   { x: '140', y: '7.5', width: '30', height: '1', opacity: '0.3' }],
+    ['rect',   { x: '10',  y: '7', width: '30', height: '2', opacity: '0.45' }],
+    ['rect',   { x: '140', y: '7', width: '30', height: '2', opacity: '0.45' }],
   ];
 
   function geometricRule() {

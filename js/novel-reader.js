@@ -3335,7 +3335,7 @@
 
   const AS_KEY = 'novel.autoscroll';
   const AS_JUMP_LEVELS = [8, 6, 4, 3, 2, 1.5, 1, 0.75, 0.5];   // seconds between jumps
-  const AS_SPEED_LEVELS = [1.0, 1.6, 2.5, 4.0, 6.0, 9.0, 13.0, 18.0];
+  const AS_SPEED_LEVELS = [0.25, 0.4, 0.65, 1.0, 1.4, 2.0, 2.8, 4.0];
   const AS_JUMP_MS = 250;
   const AS_END_PATIENCE_MS = 4000;  // endless: how long to wait for the next chapter
   let asBarOpen = false;

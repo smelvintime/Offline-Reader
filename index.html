@@ -26,6 +26,18 @@
 </head>
 <body>
 
+  <!-- Launch splash: the logo, briefly, then it fades away. Pure CSS, never
+       takes taps (pointer-events: none) and removes itself when done. -->
+  <div id="app-splash" aria-hidden="true" onanimationend="if (event.target === this) this.remove()">
+    <svg width="140" height="140" viewBox="0 0 512 512" style="fill: var(--accent, #8a6d1f)">
+      <path d="M256 112 L400 256 L256 400 L112 256 Z" opacity="0.8"/>
+      <path d="M256 144 L368 256 L256 368 L144 256 Z" style="fill: var(--bg, #faf3e3)"/>
+      <path d="M256 176 L336 256 L256 336 L176 256 Z"/>
+      <path d="M72 256 L104 288 L136 256 L104 224 Z" opacity="0.5"/>
+      <path d="M376 256 L408 288 L440 256 L408 224 Z" opacity="0.5"/>
+    </svg>
+  </div>
+
   <!-- Retired: online home is the only start screen. Kept for possible return.
   <div id="upload-screen">
     <div class="hero-graphic">

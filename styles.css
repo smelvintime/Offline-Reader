@@ -1180,3 +1180,21 @@
   @media (min-width: 1024px) {
     .page-wrapper { max-width: min(100%, 1000px); }
   }
+
+/* ── Launch splash ─────────────────────────────────────────────────────
+   Holds the logo for ~0.6s, then fades out over ~0.3s. */
+#app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg, #faf3e3);
+  pointer-events: none;
+  animation: app-splash-out 0.9s ease-out forwards;
+}
+@keyframes app-splash-out {
+  0%, 66% { opacity: 1; }
+  100%    { opacity: 0; visibility: hidden; }
+}

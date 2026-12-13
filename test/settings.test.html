@@ -65,6 +65,8 @@
       assertEq(typeof window.Identity, 'undefined', 'no identity module is loaded');
       assert(window.AppSettings && window.AppSettings.maybeOfferFocus, 'settings registered its public API');
       assertEq(Store.prefs.get('app.focus', null), null, 'app.focus starts unchosen');
+      assertEq(Store.prefs.get('reader.pageAnimation', true), true, 'page turn animation defaults to on');
+      assertEq(document.documentElement.dataset.apptheme, 'sepia-dark', 'the default app theme is dark sepia');
 
       // The real entry point the catalogue calls after its first home render.
       AppSettings.maybeOfferFocus();

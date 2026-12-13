@@ -1105,7 +1105,7 @@ body #novel-screen:not([data-sheet-owner='reader']) > .nv-sheet {
 .nv-cs-header h3 {
   font-size: 1.1rem; margin: 0; font-weight: 700; color: var(--nv-fg);
   width: 100%; text-align: center;
-  padding: 0 2.5rem;   /* clear of the absolutely placed close button */
+  padding: 0 5rem;     /* clear of the Titles toggle and the close button */
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .nv-btn.nv-cs-close {
@@ -1120,6 +1120,42 @@ body #novel-screen:not([data-sheet-owner='reader']) > .nv-sheet {
   padding: 0.5rem; -webkit-overflow-scrolling: touch;
   position: relative;
 }
+/* Thin, rounded, theme-coloured scrollbar: no square track, no arrows.
+   Chrome 121+ ignores the ::-webkit-scrollbar rules (rounded pill) whenever
+   the standard properties are set, so those are for Firefox only. */
+@supports not selector(::-webkit-scrollbar) {
+  .nv-cs-list {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--nv-fg) 22%, transparent) transparent;
+  }
+}
+.nv-cs-list::-webkit-scrollbar { width: 10px; }
+.nv-cs-list::-webkit-scrollbar-track { background: transparent; }
+.nv-cs-list::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.nv-cs-list::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--nv-fg) 22%, transparent);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  min-height: 40px;
+}
+.nv-cs-list::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--nv-fg) 38%, transparent);
+}
+/* Titles on/off, mirroring the close button on the left. */
+.nv-cs-titles {
+  position: absolute; left: 1.5rem; top: 50%; transform: translateY(-50%);
+  height: 30px; padding: 0 0.8rem; border-radius: 999px;
+  background: var(--nv-surf); border: 1px solid var(--nv-border);
+  color: var(--nv-muted, var(--nv-fg)); font: inherit; font-size: 0.8rem; font-weight: 600;
+  cursor: pointer; transition: background 0.2s, color 0.2s;
+}
+.nv-cs-titles.on {
+  color: var(--nv-accent);
+  background: color-mix(in srgb, var(--nv-accent) 15%, transparent);
+  border-color: color-mix(in srgb, var(--nv-accent) 35%, transparent);
+}
+.nv-cs-titles:focus-visible { outline: 2px solid var(--nv-accent); outline-offset: 2px; }
 .nv-cs-item {
   display: block; width: 100%; text-align: left;
   padding: 1rem 1.2rem;

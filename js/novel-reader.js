@@ -257,6 +257,19 @@
     return !!appGet(HIDE_TITLES_KEY, false);
   }
 
+  /**
+   * "Chapter 1: Nightmare Begins" under a "Ch. 1" label reads twice. Drop the
+   * leading "Chapter N" only when N is this chapter's own number and it stands
+   * alone or is followed by a separator, so "Chapter 1 of My Life" or "A
+   * Chapter of Fate" are left as written.
+   */
+  const CH_PREFIX_RE = /^\s*chapter\s+(\d+(?:\.\d+)?)\s*(?:$|[:.\-\u2013\u2014|]\s*)/i;
+  function cleanChapterTitle(title, num) {
+    const m = CH_PREFIX_RE.exec(title);
+    if (!m || num == null || Number(m[1]) !== Number(num)) return title;
+    return title.slice(m[0].length).trim();
+  }
+
   function chapterLabel(ch) {
     if (!ch) return 'Chapter';
     const n = ch.num != null ? 'Ch. ' + fmtNum(ch.num) : '';
@@ -265,7 +278,7 @@
       const i = chapterIndexOf(ch.id);
       return i >= 0 ? 'Chapter ' + (i + 1) : 'Chapter';
     }
-    const t = ch.title ? String(ch.title) : '';
+    const t = ch.title ? cleanChapterTitle(String(ch.title), ch.num) : '';
     if (n && t) return n + ' · ' + t;
     return n || t || 'Chapter';
   }
@@ -645,7 +658,11 @@
     pickerModal.setAttribute('aria-labelledby', 'nv-cs-title');
     const pickerClose = iconBtn('Close chapter list', 'close');
     pickerClose.classList.add('nv-cs-close');
-    pickerHead.append(pickerTitle, pickerClose);
+    // Same app-wide spoiler guard as the Aa sheet's "Hide chapter titles".
+    const pickerTitles = el('button', 'nv-cs-titles', 'Titles');
+    pickerTitles.type = 'button';
+    pickerTitles.setAttribute('aria-label', 'Show chapter titles');
+    pickerHead.append(pickerTitles, pickerTitle, pickerClose);
     const pickerList = el('div', 'nv-cs-list');
     pickerModal.append(pickerHead, pickerList);
     picker.appendChild(pickerModal);
@@ -690,7 +707,7 @@
       zones, zPrev, zMid, zNext,
       header, back, homeBtn, title, subtitle, listenBtn, fsBtn, settingsBtn,
       footer, prevCh, nextCh, statusBtn: status, statusLine, bar,
-      picker, pickerTitle, pickerClose, pickerList,
+      picker, pickerTitle, pickerClose, pickerTitles, pickerList,
       asToggle, asBar, asModeBtn, asDivider, asSlower, asPlay, asLabel, asFaster,
       scrim, sheet, toast,
     });
@@ -1668,6 +1685,7 @@
     }
     dom.pickerList.textContent = '';
     dom.pickerList.appendChild(frag);
+    syncPickerTitles();
 
     pickerFocus = document.activeElement;
     setSheetOwner('picker');
@@ -1683,6 +1701,23 @@
       try { active.focus({ preventScroll: true }); } catch (e) { active.focus(); }
     } else {
       dom.pickerClose.focus();
+    }
+  }
+
+  function syncPickerTitles() {
+    if (!dom.pickerTitles) return;
+    const shown = !titlesHidden();
+    dom.pickerTitles.setAttribute('aria-pressed', String(shown));
+    dom.pickerTitles.classList.toggle('on', shown);
+  }
+
+  function togglePickerTitles() {
+    setTitlesHidden(!titlesHidden());
+    syncPickerTitles();
+    if (!pickerVisible()) return;
+    const rows = dom.pickerList.children;
+    for (let i = 0; i < rows.length; i++) {
+      rows[i].textContent = chapterLabel(state.chapters[+rows[i].dataset.i]);
     }
   }
 
@@ -3585,6 +3620,7 @@
     on(dom.statusBtn, 'click', function () { openPicker(); });
     on(dom.pickerList, 'click', onPickerClick);
     on(dom.pickerClose, 'click', function () { closePicker(); });
+    on(dom.pickerTitles, 'click', togglePickerTitles);
     on(dom.picker, 'click', function (e) { if (e.target === dom.picker) closePicker(); });
     on(window, 'or:prefs', function (ev) {
       const k = ev && ev.detail ? ev.detail.key : null;

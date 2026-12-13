@@ -1182,6 +1182,38 @@ const T = {
     ok(Math.abs((ar.top + ar.bottom) / 2 - (lr.top + lr.bottom) / 2) < 40, 'and roughly centred', Math.round((ar.top + ar.bottom) / 2 - (lr.top + lr.bottom) / 2));
     key('Escape');
 
+    // Redundant "Chapter N" prefixes are dropped, only when they match.
+    window.NovelReader.close({ navigate: false });
+    const named = [
+      { id: 'n1', num: 1, title: 'Chapter 1: Nightmare Begins', wordCount: 100 },
+      { id: 'n2', num: 2, title: 'Chapter 2 of My Life', wordCount: 100 },
+      { id: 'n3', num: 3, title: 'Chapter 9: Wrong Number', wordCount: 100 },
+      { id: 'n4', num: 4, title: 'A Chapter of Fate', wordCount: 100 },
+      { id: 'n5', num: 5, title: 'chapter 5 - Dashed', wordCount: 100 },
+      { id: 'n6', num: 6, title: 'Chapter 6', wordCount: 100 },
+    ];
+    await window.NovelReader.open({
+      series: Object.assign({}, SERIES, { id: 'named-series', chapters: named }),
+      chapter: named[0], blocks: CHAPTERS[0].blocks, resume: null,
+    });
+    q('button.nv-status').click();
+    const labels = () => [...document.querySelectorAll('#novel-screen .nv-cs-item')].map(b => b.textContent);
+    const want = ['Ch. 1 · Nightmare Begins', 'Ch. 2 · Chapter 2 of My Life', 'Ch. 3 · Chapter 9: Wrong Number',
+                  'Ch. 4 · A Chapter of Fate', 'Ch. 5 · Dashed', 'Ch. 6'];
+    ok(JSON.stringify(labels()) === JSON.stringify(want), 'matching "Chapter N" prefixes are parsed out, others kept', JSON.stringify(labels()));
+
+    // Titles toggle inside the picker.
+    const tbtn = q('.nv-cs-titles');
+    ok(!!tbtn && tbtn.getAttribute('aria-pressed') === 'true', 'the picker has a Titles toggle, on by default');
+    tbtn.click();
+    ok(Store.prefs.get('app.hideChapterTitles', false) === true, 'it writes the shared hide-titles pref');
+    ok(labels()[0] === 'Ch. 1' && labels()[5] === 'Ch. 6', 'rows show numbers only', JSON.stringify(labels()));
+    ok(!picker().hidden, 'the picker stays open');
+    ok(tbtn.getAttribute('aria-pressed') === 'false', 'the toggle reads as off');
+    tbtn.click();
+    ok(labels()[0] === 'Ch. 1 · Nightmare Begins', 'and titles come back');
+    key('Escape');
+
     window.NovelReader.close({ navigate: false });
     return out;
   },

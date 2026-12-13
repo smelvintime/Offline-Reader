@@ -1170,3 +1170,87 @@ body #novel-screen:not([data-sheet-owner='reader']) > .nv-sheet {
   pointer-events: none;
   z-index: 2147483647;
 }
+
+/* ── Auto-scroll bar (ported from the image reader's #autoscroll-bar) ─────────
+   Same proportions and spacing as the image reader's pill; colours come from
+   the novel theme tokens so it matches every theme. It is chrome: it hides with
+   the header and footer, and sits at the voice dock's height (above it while a
+   narration is up). */
+.nv-as-bar {
+  position: absolute;
+  z-index: 35;
+  left: 50%;
+  bottom: calc(3.9rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  max-width: calc(100% - 1rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.5rem 1rem;
+  background: var(--nv-chrome);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid var(--nv-border);
+  border-radius: 100px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  color: var(--nv-fg);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s, bottom 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.nv-as-bar.nv-as-voice { bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px)); }
+#novel-screen:not(.nv-as-open) .nv-as-bar,
+#novel-screen.nv-chrome-hidden .nv-as-bar {
+  opacity: 0; transform: translateX(-50%) translateY(100px); pointer-events: none;
+}
+#novel-screen:not(.nv-as-open) .nv-as-bar { visibility: hidden; }
+
+.nv-as-divider {
+  width: 1px; height: 24px;
+  background: var(--nv-border);
+  margin: 0 0.1rem; border-radius: 1px;
+}
+.nv-as-divider[hidden], .nv-as-btn[hidden] { display: none; }
+
+.nv-as-btn {
+  background: none; border: none; color: var(--nv-fg);
+  font-size: 1.2rem; width: 30px; height: 30px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0.9; cursor: pointer; font-family: inherit;
+}
+.nv-as-btn:active { opacity: 0.5; }
+
+.nv-as-mode {
+  width: 34px; height: 34px; opacity: 1;
+  border-radius: 8px;
+  color: var(--nv-accent);
+  background: color-mix(in srgb, var(--nv-accent) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nv-accent) 30%, transparent);
+  transition: all 0.2s;
+}
+.nv-as-bar.nv-as-jump .nv-as-mode {
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.nv-as-play {
+  background: var(--nv-accent); color: #fff;
+  border-radius: 50%; font-size: 0.85rem;
+  width: 34px; height: 34px; opacity: 1;
+}
+
+.nv-as-label {
+  min-width: 3.2rem; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.85rem; font-weight: 700;
+  color: var(--nv-fg);
+  background: color-mix(in srgb, var(--nv-fg) 8%, transparent);
+  border-radius: 14px;
+  border: 1px solid var(--nv-border);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+/* The footer toggle wears the accent while the bar is up. */
+.nv-btn.nv-as-toggle[aria-pressed='true'] { color: var(--nv-accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-as-bar { transition: none; }
+}

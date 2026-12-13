@@ -85,7 +85,7 @@ html[data-apptheme='sepia'] {
 /* Deeper than sepia — the aged-paperback palette. Its anchors darken a step
    further: the tan ground is the darkest of the light backgrounds. */
 html[data-apptheme='tan'] {
-  --bg: #ebdcbf; --text: #3a2c17; --accent: #8a4f16; --accent-ink: #6e3f11;
+  --bg: #e3d2b0; --text: #3a2c17; --accent: #8a4f16; --accent-ink: #6e3f11;
   --prose: #6b4e0f; --ok: #0f6b34; --warn: #7c4a09; --danger: #9f1616;
 }
 

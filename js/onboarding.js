@@ -1,16 +1,16 @@
-// Offline Reader — first-run setup, as a book. Owns window.Onboarding.
+// Offline Reader — first-run setup. Owns window.Onboarding.
 //
 // Replaces the first-run focus sheet in settings.js (which stays in that file,
-// unshown, as a fallback when this module is absent). The user "opens" a book:
-// a closed book rises, its cover swings open, and the right-hand page zooms to
-// fill the viewport. Each step is a full-screen page; steps turn like pages.
+// unshown, as a fallback when this module is absent). Each step is a
+// full-screen page. The book-opening animation and the page-turn animation
+// are retired (ANIMATE below); their code and CSS stay for a later revisit.
 //
 //   Onboarding.open()    start the setup (also what Settings > Run setup again calls)
 //   Onboarding.isDone()  true once `app.onboarded` is set, or an older install
 //                        already has an `app.focus`
 //   Onboarding.maybeOffer()  open() unless done; settings.js's first-run hook
 //
-// Prefs written: app.focus, app.theme, reader.pageAnimation, app.onboarded.
+// Prefs written: app.focus, app.theme, app.onboarded.
 // Load order: after settings.js (it reads window.AppSettings at call time),
 // before catalogue.js. Everything is built with createElement and textContent;
 // the only markup strings are the static SVG constants below.
@@ -21,7 +21,10 @@
   const TURN_MS = 450;
   const OPEN_MS = 2550;
   const CLOSE_MS = 1900;
-  const STEPS = 5;
+  // Retired: the opening book, the closing book and the page turns. Flip to
+  // true to bring them back (the stage, keyframes and turn classes are intact).
+  const ANIMATE = false;
+  const STEPS = 4;
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
   const DIAMOND = '<path d="M12 2 L22 12 L12 22 L2 12 Z"/>';
@@ -59,7 +62,7 @@
     catch (e) { return false; }
   }
   function animateTurns() {
-    return !reducedMotion() && prefGet('reader.pageAnimation', true) !== false;
+    return ANIMATE && !reducedMotion() && prefGet('reader.pageAnimation', true) !== false;
   }
 
   function isDone() {
@@ -242,13 +245,14 @@
     return main;
   }
 
-  // A simplified drawing of the home screen. Positions follow the real one:
-  // header (logo diamond, search), then the toolbar above the grid, whose
-  // right side holds Goals, Settings, the accent "+ Add series" button, and
-  // the grid/list switch. Colors are theme variables, so it repaints live.
+  // A simplified drawing of the home screen, showing the real two-step path to
+  // importing: the My Library tab (step 1; on a phone it sits past the edge of
+  // the tab row), then the accent "+ Add series" button that only that tab's
+  // toolbar shows (step 2; catalogue.js hides it on every other tab). Colors
+  // are theme variables, so it repaints live with the theme picked on page 2.
   const MOCK = [
-    '<svg class="ob-mock" viewBox="0 0 320 214" role="img" aria-label="The home screen, with the Add series button circled">',
-    '<rect x="0.5" y="0.5" width="319" height="213" rx="14" fill="var(--bg)" stroke="var(--border)"/>',
+    '<svg class="ob-mock" viewBox="0 0 320 226" role="img" aria-label="The home screen: step 1, the My Library tab; step 2, the Add series button">',
+    '<rect x="0.5" y="0.5" width="319" height="225" rx="14" fill="var(--bg)" stroke="var(--border)"/>',
     // header: logo diamond + search bar
     '<g transform="translate(14 14) scale(0.0547)" fill="var(--accent)">',
     '<path d="M256 112 L400 256 L256 400 L112 256 Z" opacity="0.8"/>',
@@ -258,23 +262,35 @@
     '<circle cx="68" cy="28" r="4.5" fill="none" stroke="var(--muted)" stroke-width="1.5"/>',
     '<path d="M71.5 31.5 L75 35" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round"/>',
     '<rect x="82" y="25" width="58" height="6" rx="3" fill="var(--muted)" fill-opacity="0.5"/>',
-    // toolbar row
-    '<rect x="14" y="62" width="40" height="6" rx="3" fill="var(--muted)" fill-opacity="0.5"/>',
-    '<rect x="120" y="54" width="34" height="22" rx="7" fill="var(--text)" fill-opacity="0.08" stroke="var(--border)"/>',
-    '<rect x="160" y="54" width="34" height="22" rx="7" fill="var(--text)" fill-opacity="0.08" stroke="var(--border)"/>',
+    // tab chips
+    '<g font-size="9" font-weight="600" fill="var(--muted)" text-anchor="middle">',
+    '<rect x="14" y="54" width="34" height="22" rx="7" fill="var(--text)" fill-opacity="0.08" stroke="var(--border)"/><text x="31" y="68">All</text>',
+    '<rect x="54" y="54" width="48" height="22" rx="7" fill="var(--text)" fill-opacity="0.08" stroke="var(--border)"/><text x="78" y="68">Manga</text>',
+    '<rect x="108" y="54" width="54" height="22" rx="7" fill="var(--text)" fill-opacity="0.08" stroke="var(--border)"/><text x="135" y="68">Manhwa</text>',
+    '<rect x="226" y="54" width="80" height="22" rx="7" fill="var(--accent)" fill-opacity="0.16" stroke="var(--accent)"/><text x="266" y="68" fill="var(--text)">My Library</text>',
+    '</g>',
+    '<g fill="var(--muted)" fill-opacity="0.6"><circle cx="186" cy="65" r="1.6"/><circle cx="194" cy="65" r="1.6"/><circle cx="202" cy="65" r="1.6"/></g>',
+    // toolbar row (My Library's): Goals, Settings, Add series, view switch
+    '<rect x="14" y="98" width="40" height="6" rx="3" fill="var(--muted)" fill-opacity="0.5"/>',
+    '<rect x="120" y="90" width="34" height="22" rx="7" fill="var(--text)" fill-opacity="0.08" stroke="var(--border)"/>',
+    '<rect x="160" y="90" width="34" height="22" rx="7" fill="var(--text)" fill-opacity="0.08" stroke="var(--border)"/>',
     '<g class="ob-add">',
-    '<rect x="200" y="54" width="78" height="22" rx="7" fill="var(--accent)"/>',
-    '<path d="M213 65 H221 M217 61 V69" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round"/>',
-    '<text x="227" y="68.6" font-size="9" font-weight="700" fill="var(--bg)">Add series</text></g>',
-    '<rect x="284" y="54" width="22" height="22" rx="7" fill="var(--text)" fill-opacity="0.08" stroke="var(--border)"/>',
-    // highlight ring
-    '<rect class="ob-ring" x="195" y="49" width="88" height="32" rx="11" fill="none" stroke="var(--accent)" stroke-width="2"/>',
-    '<rect x="195" y="49" width="88" height="32" rx="11" fill="none" stroke="var(--accent)" stroke-width="2"/>',
+    '<rect x="200" y="90" width="78" height="22" rx="7" fill="var(--accent)"/>',
+    '<path d="M213 101 H221 M217 97 V105" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round"/>',
+    '<text x="227" y="104.6" font-size="9" font-weight="700" fill="var(--bg)">Add series</text></g>',
+    '<rect x="284" y="90" width="22" height="22" rx="7" fill="var(--text)" fill-opacity="0.08" stroke="var(--border)"/>',
+    // rings + step numbers
+    '<g fill="none" stroke="var(--accent)" stroke-width="2">',
+    '<rect x="221" y="49" width="90" height="32" rx="11"/>',
+    '<rect x="195" y="85" width="88" height="32" rx="11"/></g>',
+    '<g font-size="9" font-weight="700" text-anchor="middle">',
+    '<circle cx="221" cy="49" r="8" fill="var(--accent)"/><text x="221" y="52.2" fill="var(--bg)">1</text>',
+    '<circle cx="195" cy="85" r="8" fill="var(--accent)"/><text x="195" y="88.2" fill="var(--bg)">2</text></g>',
     // cover cards
     '<g fill="var(--text)" fill-opacity="0.08" stroke="var(--border)">',
-    '<rect x="14" y="96" width="90" height="104" rx="8"/><rect x="115" y="96" width="90" height="104" rx="8"/><rect x="216" y="96" width="90" height="104" rx="8"/></g>',
-    '<g fill="var(--accent)" fill-opacity="0.35"><path d="M59 128 L71 140 L59 152 L47 140 Z"/><path d="M160 128 L172 140 L160 152 L148 140 Z"/><path d="M261 128 L273 140 L261 152 L249 140 Z"/></g>',
-    '<g fill="var(--muted)" fill-opacity="0.5"><rect x="24" y="170" width="52" height="5" rx="2.5"/><rect x="125" y="170" width="44" height="5" rx="2.5"/><rect x="226" y="170" width="56" height="5" rx="2.5"/></g>',
+    '<rect x="14" y="128" width="90" height="84" rx="8"/><rect x="115" y="128" width="90" height="84" rx="8"/><rect x="216" y="128" width="90" height="84" rx="8"/></g>',
+    '<g fill="var(--accent)" fill-opacity="0.35"><path d="M59 152 L69 162 L59 172 L49 162 Z"/><path d="M160 152 L170 162 L160 172 L150 162 Z"/><path d="M261 152 L271 162 L261 172 L251 162 Z"/></g>',
+    '<g fill="var(--muted)" fill-opacity="0.5"><rect x="24" y="190" width="52" height="5" rx="2.5"/><rect x="125" y="190" width="44" height="5" rx="2.5"/><rect x="226" y="190" width="56" height="5" rx="2.5"/></g>',
     '</svg>',
   ].join('');
 
@@ -284,7 +300,7 @@
     main.appendChild(ornament());
     main.appendChild(svgFrom(MOCK));
     main.appendChild(el('p', 'ob-copy',
-      'Tap this to add a file. EPUB, CBZ, ZIP or TXT from your device, or paste a link to a series.'));
+      '1. Swipe the tabs to My Library. 2. Tap Add series. Pick an EPUB, CBZ, ZIP or TXT from your device, or paste a link to a series.'));
     return main;
   }
 
@@ -296,7 +312,8 @@
     return main;
   }
 
-  const BUILDERS = [pageFocus, pageTheme, pageTurns, pageAdd, pageDone];
+  // pageTurns is retired with the animations; it stays defined for a revisit.
+  const BUILDERS = [pageFocus, pageTheme, pageAdd, pageDone];
 
   function buildPage(n) {
     const page = el('section', 'ob-page');
@@ -439,7 +456,7 @@
   function open() {
     if (ui) return;
     lastFocus = document.activeElement;
-    const reduced = reducedMotion();
+    const reduced = !ANIMATE || reducedMotion();
     step = 0;
     busy = false;
     touched = false;
@@ -498,7 +515,7 @@
       if (lastFocus && document.contains(lastFocus)) { try { lastFocus.focus(); } catch (e) {} }
       lastFocus = null;
     }
-    if (reducedMotion() || skipped) { teardown(); return; }
+    if (!ANIMATE || reducedMotion() || skipped) { teardown(); return; }
     setFill(root);
     if (!root.querySelector('.ob-stage')) root.insertBefore(buildStage(), root.querySelector('.ob-pages'));
     root.dataset.phase = 'close';

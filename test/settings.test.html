@@ -65,8 +65,8 @@
       assertEq(typeof window.Identity, 'undefined', 'no identity module is loaded');
       assert(window.AppSettings && window.AppSettings.maybeOfferFocus, 'settings registered its public API');
       assertEq(Store.prefs.get('app.focus', null), null, 'app.focus starts unchosen');
-      assertEq(Store.prefs.get('reader.pageAnimation', true), true, 'page turn animation defaults to on');
-      assertEq(document.documentElement.dataset.apptheme, 'tan', 'the default app theme is tan');
+      assertEq(Store.prefs.get('reader.pageAnimation', false), false, 'page turns are instant by default');
+      assertEq(document.documentElement.dataset.apptheme, 'cream', 'the default app theme is cream');
 
       // The real entry point the catalogue calls after its first home render.
       AppSettings.maybeOfferFocus();

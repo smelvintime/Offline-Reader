@@ -90,7 +90,7 @@
     ['light',        'Light',        '#fbfaf8', '#1c1c1f', 'light'],
     ['cream',        'Cream',        '#faf3e3', '#33302a', 'light'],
     ['sepia',        'Sepia',        '#f4ecd8', '#43341f', 'light'],
-    ['tan',          'Tan',          '#ebdcbf', '#3a2c17', 'light'],
+    ['tan',          'Tan',          '#e3d2b0', '#3a2c17', 'light'],
     ['nord-light',   'Nord Light',   '#eceff4', '#2e3440', 'light'],
     ['forest-light', 'Forest Light', '#eaf1ec', '#1d2a23', 'light'],
   ];
@@ -117,7 +117,7 @@
     lineHeight: 1.65,
     width:      'normal',
     align:      'left',
-    theme:      'tan',
+    theme:      'cream',
     paraSpacing:'normal',
     indent:     false,
     letterSpacing: 0,
@@ -2106,7 +2106,7 @@
   // App-wide "Page turn animation" switch (Settings and the Aa sheet). Read at
   // each turn, so a change applies to the very next page with no re-render.
   const ANIMATE_KEY = 'reader.pageAnimation';
-  function pageAnimationOn() { return appGet(ANIMATE_KEY, true) !== false; }
+  function pageAnimationOn() { return appGet(ANIMATE_KEY, false) === true; } // off unless turned on
 
   function setTranslate(x, animate) {
     if (animate && pageAnimationOn() && !prefersReducedMotion()) {

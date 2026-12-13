@@ -163,7 +163,7 @@
   // custom, two inline properties: the stylesheet is the DOM contract.
 
   // What a user who never chose gets (and the fallback for an unknown value).
-  const DEFAULT_THEME = 'tan';
+  const DEFAULT_THEME = 'cream';
 
   const APP_THEMES = ['dark', 'dim', 'black', 'light', 'cream', 'sepia', 'tan', 'nord', 'forest',
                       'cream-dark', 'sepia-dark', 'tan-dark', 'nord-light', 'forest-light', 'custom'];
@@ -186,7 +186,7 @@
     ['light',        'Light',        '#fbfaf8', '#1c1c1f', 'light', true],
     ['cream',        'Cream',        '#faf3e3', '#33302a', 'light', true],
     ['sepia',        'Sepia',        '#f4ecd8', '#43341f', 'light', true],
-    ['tan',          'Tan',          '#ebdcbf', '#3a2c17', 'light', true],
+    ['tan',          'Tan',          '#e3d2b0', '#3a2c17', 'light', true],
     ['nord-light',   'Nord Light',   '#eceff4', '#2e3440', 'light', false],
     ['forest-light', 'Forest Light', '#eaf1ec', '#1d2a23', 'light', false],
   ];
@@ -891,7 +891,7 @@
         { value: 'on',  label: 'On' },
         { value: 'off', label: 'Off' },
       ],
-      function () { return prefGet('reader.pageAnimation', true) === false ? 'off' : 'on'; },
+      function () { return prefGet('reader.pageAnimation', false) === true ? 'on' : 'off'; },
       function (v) { prefSet('reader.pageAnimation', v === 'on'); }));
 
     view.appendChild(layoutSection());

@@ -1,12 +1,12 @@
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   :root {
-    --bg:       #ebdcbf;
-    --surf:     rgba(58, 44, 23, 0.08);
-    --border:   rgba(58, 44, 23, 0.14);
-    --accent:   #8a4f16;
-    --text:     #3a2c17;
-    --muted:    #6f5f47;
+    --bg:       #faf3e3;
+    --surf:     rgba(51, 48, 42, 0.07);
+    --border:   rgba(51, 48, 42, 0.13);
+    --accent:   #8a6d1f;
+    --text:     #33302a;
+    --muted:    #75705f;
     --page-gap: 0px;
   }
 

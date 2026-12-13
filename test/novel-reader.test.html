@@ -1067,26 +1067,29 @@ const T = {
     await this.reset();
     await this.open(1);
     this.mode('paged');
-    ok(Store.prefs.get('reader.pageAnimation', true) === true, 'page turn animation defaults to on');
-    ok(!!toggle() && toggle().getAttribute('aria-pressed') === 'true', 'the sheet shows the switch on');
+    ok(Store.prefs.get('reader.pageAnimation', false) === false, 'page turns are instant by default');
+    ok(!!toggle() && toggle().getAttribute('aria-pressed') === 'false', 'the sheet shows the switch off');
 
     const p0 = window.NovelReader.state().page;
     this.press('ArrowRight');
     ok(window.NovelReader.state().page === p0 + 1, 'the page turned', window.NovelReader.state().page);
-    ok(doc().classList.contains('nv-animate'), 'a turn animates by default');
+    ok(!doc().classList.contains('nv-animate'), 'a turn is instant by default');
 
     toggle().click();
-    ok(Store.prefs.get('reader.pageAnimation', true) === false, 'the switch writes the app pref');
-    ok(toggle().getAttribute('aria-pressed') === 'false', 'the switch reads as off');
+    ok(Store.prefs.get('reader.pageAnimation', false) === true, 'the switch writes the app pref');
+    ok(toggle().getAttribute('aria-pressed') === 'true', 'the switch reads as on');
     this.press('ArrowRight');
-    ok(window.NovelReader.state().page === p0 + 2, 'the page turned again');
-    ok(!doc().classList.contains('nv-animate'), 'no animation class once the pref is off');
+    ok(doc().classList.contains('nv-animate'), 'a turn animates once switched on');
+    Store.prefs.set('reader.pageAnimation', false);
+    this.press('ArrowRight');
+    ok(window.NovelReader.state().page === p0 + 3, 'the page turned again');
+    ok(!doc().classList.contains('nv-animate'), 'no animation class once the pref is off again');
 
     Store.prefs.set('reader.pageAnimation', true);
     this.press('ArrowLeft');
     ok(doc().classList.contains('nv-animate'), 'a pref change applies live, no reopen');
 
-    Store.prefs.set('reader.pageAnimation', true);
+    Store.prefs.set('reader.pageAnimation', false);
     window.NovelReader.close({ navigate: false });
     return out;
   },

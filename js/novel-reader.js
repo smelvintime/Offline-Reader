@@ -3458,11 +3458,13 @@
     else asSpeedIdx = clamp(asSpeedIdx + dir, 0, AS_SPEED_LEVELS.length - 1);
     saveAutoscroll();
     // A pending wait holds the old interval; replace it so the change shows.
-    if (asRunning) { stopAutoscrollLoops(); asJumping = false; asLastT = 0; kickAutoscroll(); }
+    if (asRunning && asTimed()) { stopAutoscrollLoops(); asJumping = false; asLastT = 0; kickAutoscroll(); }
     syncAutoscrollUI();
   }
 
   function stopAutoscrollLoops() {
+    asAcc = 0;
+    dom.stage.style.transform = '';
     if (asRaf) { cancelAnimationFrame(asRaf); asRaf = 0; }
     if (asTimer) { clearTimeout(asTimer); asTimer = 0; }
   }
@@ -3521,14 +3523,22 @@
     if (!asLastT) asLastT = ts;
 
     if (asScrollMode === 'smooth') {
-      const dt = ts - asLastT;
+      // Avoid a catch-up jump after a long frame (e.g. chapter layout).
+      const dt = Math.min(ts - asLastT, 1000 / 30);
       asLastT = ts;
       asAcc += (AS_SPEED_LEVELS[asSpeedIdx] / 16.6) * dt;
+
+      // Keep native scrolling for chapter tracking and manual takeover.
+      // Paint the fraction scrollTop can't represent on the text layer.
+      // Measure actual travel since browsers round to different pixel grids.
       if (asAcc >= 1) {
-        const px = Math.floor(asAcc);
-        v.scrollTop += px;
-        asAcc -= px;
+        const before = v.scrollTop;
+        v.scrollTop = before + Math.floor(asAcc);
+        const moved = v.scrollTop - before;
+        // At the bottom, wait for the next chapter without banking distance.
+        asAcc = moved > 0 ? asAcc - moved : 0;
       }
+      dom.stage.style.transform = 'translate3d(0,' + (-asAcc) + 'px,0)';
     } else if (asJumping) {
       const progress = Math.min((ts - asJumpStartT) / AS_JUMP_MS, 1);
       const ease = 1 - Math.pow(1 - progress, 3);

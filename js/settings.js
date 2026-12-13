@@ -162,6 +162,9 @@
   // the color-mix derived layer. This module only stamps attributes and, for
   // custom, two inline properties: the stylesheet is the DOM contract.
 
+  // What a user who never chose gets (and the fallback for an unknown value).
+  const DEFAULT_THEME = 'sepia-dark';
+
   const APP_THEMES = ['dark', 'dim', 'black', 'light', 'cream', 'sepia', 'tan', 'nord', 'forest',
                       'cream-dark', 'sepia-dark', 'tan-dark', 'nord-light', 'forest-light', 'custom'];
 
@@ -176,7 +179,7 @@
     ['dim',          'Dim',          '#1a1b1e', '#dcdce1', 'dark',  true],
     ['black',        'Black',        '#000000', '#d6d6da', 'dark',  true],
     ['cream-dark',   'Dark Cream',   '#221f19', '#ebe3d0', 'dark',  false],
-    ['sepia-dark',   'Dark Sepia',   '#2b2219', '#e6d5b8', 'dark',  false],
+    ['sepia-dark',   'Dark Sepia',   '#2b2219', '#e6d5b8', 'dark',  true],
     ['tan-dark',     'Dark Tan',     '#32271a', '#e5d2ae', 'dark',  false],
     ['nord',         'Nord',         '#2e3440', '#e0e4ec', 'dark',  true],
     ['forest',       'Forest',       '#1a2420', '#dbe4de', 'dark',  true],
@@ -243,9 +246,9 @@
   function followsSystem() { return prefGet('app.themeFollow', false) === true; }
 
   function readTheme() {
-    const v = prefGet('app.theme', 'dark');
+    const v = prefGet('app.theme', DEFAULT_THEME);
     const t = {
-      theme:    APP_THEMES.indexOf(v) !== -1 ? v : 'dark',
+      theme:    APP_THEMES.indexOf(v) !== -1 ? v : DEFAULT_THEME,
       customBg: hexColor(prefGet('app.customBg', CUSTOM_BG), CUSTOM_BG),
       customFg: hexColor(prefGet('app.customFg', CUSTOM_FG), CUSTOM_FG),
       follow:   followsSystem(),
@@ -782,6 +785,14 @@
       function () { return prefGet('app.hideChapterTitles', false) ? 'hide' : 'show'; },
       function (v) { prefSet('app.hideChapterTitles', v === 'hide'); }));
 
+    view.appendChild(segRow('Page turn animation',
+      'Off makes paged books change page instantly.', [
+        { value: 'on',  label: 'On' },
+        { value: 'off', label: 'Off' },
+      ],
+      function () { return prefGet('reader.pageAnimation', true) === false ? 'off' : 'on'; },
+      function (v) { prefSet('reader.pageAnimation', v === 'on'); }));
+
     view.appendChild(layoutSection());
 
     if (prepared()) view.appendChild(preparedSection());
@@ -1116,7 +1127,7 @@
       const d = ev && ev.detail;
       const key = d ? d.key : undefined;
       const isApp = typeof key === 'string' && key.indexOf('app.') === 0;
-      if (key !== null && key !== 'home.sections' && !isApp) return;
+      if (key !== null && key !== 'home.sections' && key !== 'reader.pageAnimation' && !isApp) return;
       if (key === null || key === 'home.sections' || key === 'app.focus') renderLayoutRows();
       uiSync.forEach(function (fn) {
         try { fn(); } catch (e) {}

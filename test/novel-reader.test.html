@@ -43,6 +43,7 @@
   <button onclick="T.testThemeSides().then(T.report)">theme sides</button>
   <button onclick="T.testHomeButton().then(T.report)">home button</button>
   <button onclick="T.testDesktopImmersive().then(T.report)">desktop immersive</button>
+  <button onclick="T.testPageAnimation().then(T.report)">page animation</button>
   <button onclick="T.testColumnGap().then(T.report)">column gap</button>
 </div>
 <div id="log"></div>
@@ -1053,6 +1054,43 @@ const T = {
 
   /** The column-gap slider widens the gutter inside a two-column spread,
       keeps page maths whole, persists per series, and sits out otherwise. */
+  async testPageAnimation() {
+    const out = { passed: 0, failed: 0, lines: [] };
+    const ok = (cond, label, detail) => {
+      out[cond ? 'passed' : 'failed']++;
+      out.lines.push((cond ? 'PASS  ' : 'FAIL  ') + label + (cond || detail == null ? '' : '  — got: ' + detail));
+    };
+    const doc = () => document.querySelector('#novel-screen .nv-doc');
+    const toggle = () => [...document.querySelectorAll('#novel-screen .nv-toggle')]
+      .find(b => /Page turn animation/.test(b.textContent));
+
+    await this.reset();
+    await this.open(1);
+    this.mode('paged');
+    ok(Store.prefs.get('reader.pageAnimation', true) === true, 'page turn animation defaults to on');
+    ok(!!toggle() && toggle().getAttribute('aria-pressed') === 'true', 'the sheet shows the switch on');
+
+    const p0 = window.NovelReader.state().page;
+    this.press('ArrowRight');
+    ok(window.NovelReader.state().page === p0 + 1, 'the page turned', window.NovelReader.state().page);
+    ok(doc().classList.contains('nv-animate'), 'a turn animates by default');
+
+    toggle().click();
+    ok(Store.prefs.get('reader.pageAnimation', true) === false, 'the switch writes the app pref');
+    ok(toggle().getAttribute('aria-pressed') === 'false', 'the switch reads as off');
+    this.press('ArrowRight');
+    ok(window.NovelReader.state().page === p0 + 2, 'the page turned again');
+    ok(!doc().classList.contains('nv-animate'), 'no animation class once the pref is off');
+
+    Store.prefs.set('reader.pageAnimation', true);
+    this.press('ArrowLeft');
+    ok(doc().classList.contains('nv-animate'), 'a pref change applies live, no reopen');
+
+    Store.prefs.set('reader.pageAnimation', true);
+    window.NovelReader.close({ navigate: false });
+    return out;
+  },
+
   async testColumnGap() {
     const out = { passed: 0, failed: 0, lines: [] };
     const ok = (cond, label, detail) => {

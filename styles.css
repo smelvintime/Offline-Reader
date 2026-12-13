@@ -1,12 +1,12 @@
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   :root {
-    --bg:       #0a0a0a;
-    --surf:     rgba(255, 255, 255, 0.08);
-    --border:   rgba(255, 255, 255, 0.1);
-    --accent:   #6366f1;
-    --text:     #f0f0f0;
-    --muted:    #a0a0a0;
+    --bg:       #2b2219;
+    --surf:     rgba(236, 214, 178, 0.08);
+    --border:   rgba(236, 214, 178, 0.12);
+    --accent:   #d99a5b;
+    --text:     #e6d5b8;
+    --muted:    #a8937a;
     --page-gap: 0px;
   }
 
@@ -58,7 +58,7 @@
     justify-content: center;
     align-items: center;
     margin-bottom: 0.5rem;
-    filter: drop-shadow(0 0 20px rgba(99,102,241,0.3));
+    filter: drop-shadow(0 0 20px color-mix(in srgb, var(--accent) 30%, transparent));
   }
 
   h1 { font-size: 1.8rem; font-weight: 800; letter-spacing: -.5px; }
@@ -83,7 +83,7 @@
   }
   .btn-icon {
     width: 52px; height: 52px;
-    background: rgba(99,102,241,0.15);
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
     color: var(--accent);
     border-radius: 14px;
     display: flex; align-items: center; justify-content: center;
@@ -381,8 +381,8 @@
     opacity: 1;
     border-radius: 8px; /* reduced from 50% — less bubbly */
     color: var(--accent);
-    background: rgba(99, 102, 241, 0.15);
-    border: 1px solid rgba(99, 102, 241, 0.3);
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
     transition: all 0.2s;
   }
 
@@ -458,7 +458,7 @@
     border-radius: 12px;
   }
   .cs-item:active { background: rgba(255,255,255,0.08); }
-  .cs-item.active { color: var(--accent); font-weight: 700; background: rgba(99,102,241,0.15); border-color: transparent; }
+  .cs-item.active { color: var(--accent); font-weight: 700; background: color-mix(in srgb, var(--accent) 15%, transparent); border-color: transparent; }
   .cs-item:last-child { border-bottom: none; }
 
   .hidden { display: none !important; }
@@ -557,8 +557,8 @@
 
   /* ── In-reader resume prompt ── */
   #in-reader-resume {
-    background: rgba(99, 102, 241, 0.08);
-    border: 1px solid rgba(99, 102, 241, 0.3);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
     border-radius: 14px;
     padding: 0.55rem 1.1rem;
     display: flex;
@@ -571,7 +571,7 @@
     width: calc(100% - 2rem);
     max-width: 420px;
   }
-  #in-reader-resume:active { background: rgba(99, 102, 241, 0.18); }
+  #in-reader-resume:active { background: color-mix(in srgb, var(--accent) 18%, transparent); }
   #in-reader-resume .resume-label {
     font-size: 0.65rem; font-weight: 700;
     color: var(--accent);
@@ -732,7 +732,7 @@
   }
   #home-search:focus {
     border-color: var(--accent);
-    background: rgba(99,102,241,0.08);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
   #home-search::placeholder { color: var(--muted); }
   #home-search-icon {
@@ -1054,8 +1054,8 @@
   }
   .series-tag {
     font-size: 0.68rem; font-weight: 700;
-    background: rgba(99,102,241,0.12);
-    border: 1px solid rgba(99,102,241,0.25);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
     border-radius: 6px;
     padding: 0.2rem 0.5rem;
     color: var(--accent);
@@ -1108,8 +1108,8 @@
     display: none;
     align-items: center;
     gap: 0.5rem;
-    background: rgba(99,102,241,0.08);
-    border: 1px solid rgba(99,102,241,0.2);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
     border-radius: 10px;
     padding: 0.6rem 1rem;
     font-size: 0.78rem;
@@ -1128,19 +1128,19 @@
     gap: 0.55rem;
     width: 100%;
     max-width: 340px;
-    background: rgba(99,102,241,0.12);
-    border: 1px solid rgba(99,102,241,0.35);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
     border-radius: 10px;
     padding: 0.75rem 1rem;
     font-size: 0.84rem;
     font-weight: 600;
-    color: var(--accent-ink, #a5b4fc);
+    color: var(--accent-ink, #ebb782);
     cursor: pointer;
     transition: background 0.18s, border-color 0.18s, transform 0.15s;
     -webkit-tap-highlight-color: transparent;
     margin-top: 0.5rem;
   }
-  #go-online-btn:active { background: rgba(99,102,241,0.22); transform: scale(0.97); }
+  #go-online-btn:active { background: color-mix(in srgb, var(--accent) 22%, transparent); transform: scale(0.97); }
 
   #go-offline-btn {
     display: flex;

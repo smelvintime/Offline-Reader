@@ -117,7 +117,7 @@
     lineHeight: 1.65,
     width:      'normal',
     align:      'left',
-    theme:      'dark',
+    theme:      'sepia-dark',
     paraSpacing:'normal',
     indent:     false,
     letterSpacing: 0,
@@ -864,6 +864,24 @@
       const on = titlesHidden();
       titlesToggle.setAttribute('aria-pressed', String(on));
       titlesToggle.lastChild.textContent = on ? 'On' : 'Off';
+    });
+
+    // Page turn animation. App-wide, like the spoiler guard above.
+    const animRow = el('div', 'nv-row');
+    animRow.appendChild(el('span', 'nv-row-label', 'Page turns'));
+    const animToggle = el('button', 'nv-toggle');
+    animToggle.type = 'button';
+    animToggle.append(el('span', null, 'Page turn animation'), el('span', 'nv-pill', 'On'));
+    animToggle.addEventListener('click', function () {
+      appSet(ANIMATE_KEY, !pageAnimationOn());
+      syncSheet();
+    });
+    animRow.appendChild(animToggle);
+    body.appendChild(animRow);
+    sheetSync.push(function () {
+      const on = pageAnimationOn();
+      animToggle.setAttribute('aria-pressed', String(on));
+      animToggle.lastChild.textContent = on ? 'On' : 'Off';
     });
 
     // Actions
@@ -2067,8 +2085,13 @@
   // where nobody sees it. The reader's gap is the one inside a spread.
   function colGap() { return state.prefs.columns === 2 ? state.prefs.colGap : COL_GAP; }
 
+  // App-wide "Page turn animation" switch (Settings and the Aa sheet). Read at
+  // each turn, so a change applies to the very next page with no re-render.
+  const ANIMATE_KEY = 'reader.pageAnimation';
+  function pageAnimationOn() { return appGet(ANIMATE_KEY, true) !== false; }
+
   function setTranslate(x, animate) {
-    if (animate && !prefersReducedMotion()) {
+    if (animate && pageAnimationOn() && !prefersReducedMotion()) {
       dom.doc.classList.add('nv-animate');
       clearTimeout(turnTimer);
       turnTimer = setTimeout(function () { dom.doc.classList.remove('nv-animate'); }, TURN_MS);

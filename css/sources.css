@@ -421,7 +421,7 @@
 #sources-screen .src-cover-ph {
   width: 100%;
   height: 100%;
-  background: linear-gradient(160deg, rgba(99, 102, 241, 0.35), rgba(99, 102, 241, 0.08) 60%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent, #d99a5b) 35%, transparent), color-mix(in srgb, var(--accent, #d99a5b) 8%, transparent) 60%, transparent);
 }
 
 #sources-screen .src-badge {

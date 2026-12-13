@@ -680,98 +680,6 @@
         unstub();
       });
 
-      await test('gateway error codes each surface a specific message', async function () {
-        await wipeLibrary();
-        I.openDialog();
-        const status = document.getElementById('imp-status');
-
-        const cases = [
-          { code: 'no_adapter',   status: 422, needle: 'do not know how to read that site', retry: false },
-          { code: 'rate_limited', status: 429, needle: 'Too many lookups',                  retry: true, headers: { 'Retry-After': '42' } },
-          { code: 'parse_failed', status: 422, needle: 'could not find a chapter list',     retry: true },
-          { code: 'blocked_host', status: 403, needle: 'not allowed',                       retry: false },
-          { code: 'too_large',    status: 413, needle: 'far bigger',                        retry: false },
-          { code: 'upstream_error', status: 502, needle: 'did not answer properly',         retry: true },
-          { code: 'bad_url',      status: 400, needle: 'rejected that address',             retry: false },
-        ];
-
-        for (const c of cases) {
-          stubResolve(function () {
-            return { status: c.status, headers: c.headers,
-                     body: { ok: false, error: c.code, message: 'raw worker text' } };
-          });
-          document.getElementById('imp-url').value = 'https://site.example/series/' + c.code;
-          document.getElementById('imp-go').click();
-
-          await waitFor(function () {
-            return status.classList.contains('imp-status--error') &&
-                   status.textContent.indexOf(c.needle) !== -1;
-          }, c.code + ' message');
-
-          ok(status.textContent.indexOf(c.needle) !== -1, c.code + ' → specific message shown');
-          const hasRetry = !!document.getElementById('imp-retry');
-          eq(hasRetry, c.retry, c.code + ' → retry button ' + (c.retry ? 'offered' : 'withheld'));
-          if (c.code === 'rate_limited') {
-            ok(status.textContent.indexOf('42 second') !== -1, 'Retry-After surfaced in the detail line');
-          }
-          const rows = await Store.listUserSeries();
-          eq(rows.length, 0, c.code + ' → nothing saved');
-        }
-        unstub();
-      });
-
-      await test('low confidence warns but still lets the user proceed', async function () {
-        await wipeLibrary();
-        stubResolve(function () { return { status: 200, body: seriesPayload(5, { confidence: 'low' }) }; });
-
-        I.openDialog();
-        document.getElementById('imp-url').value = 'https://site.example/series/guessy';
-        document.getElementById('imp-go').click();
-
-        await waitFor(function () {
-          return !document.getElementById('imp-view-confirm').hidden;
-        }, 'confirm view');
-
-        const banner = document.getElementById('imp-confidence');
-        ok(!banner.hidden, 'low-confidence banner is visible');
-        ok(banner.textContent.indexOf('guess') !== -1, 'banner explains that we guessed');
-        ok(document.getElementById('imp-chapter-list').children.length > 0, 'chapter preview rendered');
-        ok(!document.getElementById('imp-save').disabled, 'saving is still allowed');
-
-        // Correct the heuristics the way a real user would, then save.
-        document.getElementById('imp-edit-title').value = 'Corrected Title';
-        Array.prototype.slice.call(document.querySelectorAll('#imp-edit-type .imp-seg'))
-          .filter(function (b) { return b.dataset.type === 'manhwa'; })[0].click();
-        document.getElementById('imp-save').click();
-
-        await waitFor(function () { return window.__handoffs.length > 0; }, 'hand-off to Catalogue');
-
-        const rows = await Store.listUserSeries();
-        eq(rows.length, 1, 'one series saved');
-        eq(rows[0].title, 'Corrected Title', 'the edited title was used');
-        eq(rows[0].type, 'manhwa', 'the manual type override was used');
-        eq(window.__handoffs[0], rows[0].id, 'Catalogue.openSeries called with the saved series');
-        unstub();
-      });
-
-      await test('a successful lookup shows the confirm step with real values', async function () {
-        await wipeLibrary();
-        stubResolve(function () { return { status: 200, body: seriesPayload(12) }; });
-        I.openDialog();
-        document.getElementById('imp-url').value = 'https://site.example/series/happy';
-        document.getElementById('imp-go').click();
-        await waitFor(function () { return !document.getElementById('imp-view-confirm').hidden; }, 'confirm view');
-
-        eq(document.getElementById('imp-edit-title').value, 'Resolved Series', 'title prefilled');
-        eq(document.getElementById('imp-edit-author').value, 'Web Author', 'author prefilled');
-        ok(document.getElementById('imp-chapter-label').textContent.indexOf('12 total') !== -1,
-           'chapter count shown');
-        ok(document.getElementById('imp-confidence').hidden, 'no confidence warning when confidence is normal');
-        // 6 previews + the "+ 6 more" row
-        eq(document.getElementById('imp-chapter-list').children.length, 7, 'first chapters previewed');
-        unstub();
-      });
-
       await test('confirm-view cover fallback: Covers when present, placeholder when absent (§2.8)', async function () {
         await wipeLibrary();
         const savedCovers = window.Covers;
@@ -863,23 +771,19 @@
         ok(document.getElementById('imp-file').accept.indexOf('.epub') !== -1, 'hidden file input accepts .epub');
       });
 
-      await test('with no gateway the link box is hidden and files still work', async function () {
+      await test('there is no add-by-link box, with or without a gateway', async function () {
         await wipeLibrary();
+        I.openDialog();
+        ok(!document.getElementById('imp-link-card'), 'no link card, even with a gateway configured');
+        ok(!document.getElementById('imp-url'), 'no link input');
+        ok(!document.getElementById('imp-gateway-off'), 'no gateway explainer either');
+        ok(document.getElementById('imp-drop') && !document.getElementById('imp-drop').hidden,
+           'file import is available');
+
         const saved = window.OR_CONFIG.workerBase;
         window.OR_CONFIG.workerBase = '';
         I.openDialog();
-
-        ok(document.getElementById('imp-link-card').hidden, 'the link card is not rendered');
-        const off = document.getElementById('imp-gateway-off');
-        ok(!off.hidden, 'the explainer is shown instead');
-        ok(off.textContent.indexOf('worker/README.md') !== -1, 'it points at worker/README.md');
-        ok(document.getElementById('imp-drop') && !document.getElementById('imp-drop').hidden,
-           'file import is still available');
-
-        let code = null;
-        try { await I.importUrl('https://site.example/x'); } catch (e) { code = e.code; }
-        eq(code, 'gateway_disabled', 'importUrl refuses cleanly with gateway_disabled');
-
+        ok(!document.getElementById('imp-link-card'), 'no link card with the gateway off');
         const series = await I.importFile(txtFile('gateway-off.txt', 'Chapter 1\n\nA.\n\nChapter 2\n\nB.'));
         eq(series.chapters.length, 2, 'TXT import works with no gateway at all');
         window.OR_CONFIG.workerBase = saved;

@@ -342,32 +342,24 @@
   // default position, `on` coerced boolean (missing leans visible — hiding
   // content is the worse failure), and `series` coerced always-on.
 
-  const SECTION_IDS = ['continue', 'goals', 'sources', 'latest', 'series'];
+  // Sources and Latest updates are retired (offline reader: files only).
+  const SECTION_IDS = ['continue', 'goals', 'series'];
   const SECTION_LABELS = {
     continue: 'Continue reading',
     goals:    'Goals',
-    sources:  'Sources',
-    latest:   'Latest updates',
     series:   'All Series',
   };
 
-  // Which sections have their module present. continue/latest/series are
-  // catalogue-native; goals and sources are optional modules (§0.5) whose
-  // slots simply stay empty when the file is deleted.
+  // Which sections have their module present. continue/series are
+  // catalogue-native; goals is an optional module (§0.5) whose slot simply
+  // stays empty when the file is deleted.
   function sectionInstalled(id) {
     if (id === 'goals')   return !!window.Goals;
-    if (id === 'sources') return !!window.Sources;
     return true;
   }
 
-  // Focus-derived default while the pref is unset (§2.1 effect 2): comics
-  // promotes Latest updates to directly under Continue; books/both keep
-  // today's order. Once home.sections is written the stored array wins and
-  // focus never touches it again.
   function defaultSections() {
-    const order = readFocus() === 'comics'
-      ? ['continue', 'latest', 'goals', 'sources', 'series']
-      : ['continue', 'goals', 'sources', 'latest', 'series'];
+    const order = ['continue', 'goals', 'series'];
     return order.map(function (id) { return { id: id, on: true }; });
   }
 

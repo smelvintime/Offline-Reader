@@ -2,10 +2,9 @@
 
 Read manga, manhwa and light novels in one place, in a reader you control.
 
-Bring your own series: paste a link to wherever you already read something, and
-the app builds its own catalogue entry for it — your typography, your reading
-mode, your progress, kept on your device. Or open a CBZ or EPUB straight from
-your phone with no network at all.
+Bring your own files: open an EPUB, TXT, CBZ or ZIP straight from your device
+and the app builds a library entry for it, with your typography, your reading
+mode and your progress, all kept on your device with no network at all.
 
 It is a static progressive web app. No framework, no build step, no accounts, no
 database. Everything you read is stored in your browser.
@@ -24,8 +23,7 @@ python3 -m http.server 8000
 ```
 
 Open `http://localhost:8000`. The library starts empty. The first launch walks
-you through a short setup, then you add your own files or paste links to series
-you already read.
+you through a short setup, then you add your own files.
 
 ## Install as an app
 
@@ -128,8 +126,7 @@ ask for it, and even then it rides up and down with the reader's own controls
 **Make it yours.** Pick a focus — books, comics, or both — and the defaults
 follow; theme the whole app with the reader's nine palettes (or your own two
 colours); reorder the home screen's sections; bundle your typography into
-one-tap reader presets; keep a shelf of sources you like and browse them
-from home; and when you finish a book, a quiet space asks what it left
+one-tap reader presets; and when you finish a book, a quiet space asks what it left
 behind. Every one of these is an optional module the app runs without.
 
 **Offline first.** The app shell is precached, chapters you have opened are kept
@@ -138,42 +135,24 @@ from your device and it works with no server involved at all.
 
 ## Bringing in your own series
 
-Three ways, in order of how much setup they need:
+Two ways:
 
-1. **Paste a link.** Add → paste a series URL → confirm what we found → it is in
-   your library. Needs the gateway (below).
-2. **Open a file.** EPUB, TXT, CBZ or ZIP, straight from your device. Needs
+1. **Open a file.** EPUB, TXT, CBZ or ZIP, straight from your device. Needs
    nothing.
-3. **Edit the bundled catalogue.** Add an entry to `scraper/series.json` and run
+2. **Edit the bundled catalogue.** Add an entry to `scraper/series.json` and run
    the builder. See [docs/CATALOGUE.md](docs/CATALOGUE.md) — written for people
    who do not write code.
 
-### The gateway
-
-A browser cannot fetch a third-party reader site (CORS blocks it) or load
-hotlink-protected images (the CDN checks the `Referer`). One small Cloudflare
-Worker solves both by fetching on your behalf and normalizing what it finds.
-
-```bash
-cd worker
-npx wrangler deploy
-# then put the URL it prints into js/config.js as OR_CONFIG.workerBase
-```
-
-Free tier, about two minutes. See [worker/README.md](worker/README.md).
-
-**We do not host content.** The gateway streams bytes through and lets
-Cloudflare's edge cache do the rest — no storage bill, and no mirror of anyone
-else's work. [docs/HOSTING.md](docs/HOSTING.md) explains why that was the right
-call and when it would stop being.
-
-Everything except adding series by link works with no gateway configured.
+The app no longer adds series by link or browses online catalogues. The
+Cloudflare Worker in `worker/` is still the image proxy for the bundled
+catalogue and for series added by link in older builds; see
+[worker/README.md](worker/README.md).
 
 ## Bundled content
 
 The bundled catalogue ships empty. The only bundled book is a short first-run
 setup book, which the first launch walks you through. Everything else is yours:
-series you add from your own files or links live on your device.
+series you add from your own files live on your device.
 
 | Series | What it is |
 | --- | --- |
@@ -185,8 +164,7 @@ standardebooks`, so the six-hourly rebuild workflow cannot commit anything else
 — by accident or otherwise. Nothing in the codebase is written for a particular
 website either: the gateway ships two general-purpose parsers, its compiled-in
 image allowlist covers only the public-domain sources above, and it derives the
-`Referer` it sends rather than consulting a table of sites. Series you add by
-link live on your device and never touch this repository.
+`Referer` it sends rather than consulting a table of sites.
 
 See [COPYRIGHT.md](COPYRIGHT.md) for the full picture, including how to reach
 us if you think something here infringes your rights.
@@ -226,10 +204,9 @@ js/store.js         IndexedDB: imported series, cached chapters, progress, day l
 js/covers.js        generated SVG covers for coverless series (optional module)
 js/reader.js        image reader (CBZ, manga, manhwa)
 js/novel-reader.js  text reader — the three reading modes, presets
-js/importer.js      add by link, and EPUB/TXT/CBZ import
+js/importer.js      EPUB/TXT/CBZ/ZIP import
 js/goals.js         reading goals, streaks, lifetime totals and the countdown timer (optional module)
 js/thoughts.js      "depart your thoughts" — end-of-book reflections (optional module)
-js/sources.js       saved sources shelf + browse (optional module)
 js/settings.js      settings screen, app-wide themes, focus, home layout (optional module)
 js/catalogue.js     browsing, routing, chapter resolution
 native/or-zip/      committed Capacitor unzip plugin (the only native code in the repo)

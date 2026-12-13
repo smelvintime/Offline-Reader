@@ -487,7 +487,7 @@
     main.appendChild(ornament());
     main.appendChild(svgFrom(MOCK));
     main.appendChild(el('p', 'ob-copy',
-      '1. Swipe the tabs to My Library. 2. Tap Add series. Pick an EPUB, CBZ, ZIP or TXT from your device, or paste a link to a series.'));
+      '1. Swipe the tabs to My Library. 2. Tap Add series. Pick an EPUB, CBZ, ZIP or TXT from your device.'));
     return main;
   }
 

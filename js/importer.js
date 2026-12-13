@@ -2569,7 +2569,6 @@
   let uiReady = false;
   let currentDraft = null;
   let activeAbort = null;
-  let lastAttemptedUrl = '';
   let returnScreen = 'home-screen';
 
   function button(className, label, ariaLabel) {
@@ -2739,84 +2738,6 @@
     const view = el('section', 'imp-view');
     view.id = 'imp-view-add';
 
-    // — link card —
-    const linkCard = el('div', 'imp-card');
-    linkCard.id = 'imp-link-card';
-
-    const linkHead = el('div', 'imp-card-head');
-    linkHead.appendChild(icon('link', 16));
-    linkHead.appendChild(el('h3', 'imp-card-title', 'Add by link'));
-    linkCard.appendChild(linkHead);
-
-    linkCard.appendChild(el('p', 'imp-card-sub',
-      'Paste a link to the series page on the site where you already read it. We fetch the chapter list and give you our reader over it — nothing is copied to a server.'));
-
-    const inputRow = el('div', 'imp-input-row');
-    const input = document.createElement('input');
-    input.type = 'url';
-    input.id = 'imp-url';
-    input.className = 'imp-input';
-    input.placeholder = 'https://example.com/series/…';
-    input.autocomplete = 'off';
-    input.spellcheck = false;
-    input.setAttribute('aria-label', 'Series page link');
-    input.setAttribute('aria-describedby', 'imp-url-preview');
-    input.addEventListener('input', updateUrlPreview);
-    input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); startUrlImport(); }
-    });
-    // A share sheet hands over prose with a link inside it; take the link.
-    input.addEventListener('paste', function (e) {
-      let text = '';
-      try { text = (e.clipboardData || window.clipboardData).getData('text'); } catch (err) { text = ''; }
-      const found = extractUrl(text);
-      if (found && found !== collapse(text)) {
-        e.preventDefault();
-        input.value = found;
-        updateUrlPreview();
-      }
-    });
-
-    const go = button('imp-btn imp-btn--accent', 'Look up', 'Look up this link');
-    go.id = 'imp-go';
-    go.addEventListener('click', function () { startUrlImport(); });
-
-    inputRow.appendChild(input);
-    inputRow.appendChild(go);
-    linkCard.appendChild(inputRow);
-
-    // What we think it is, before spending a network round trip on it.
-    const preview = el('div', 'imp-preview');
-    preview.id = 'imp-url-preview';
-    preview.hidden = true;
-    linkCard.appendChild(preview);
-
-    const status = el('div', 'imp-status');
-    status.id = 'imp-status';
-    status.setAttribute('role', 'status');
-    status.setAttribute('aria-live', 'polite');
-    status.hidden = true;
-    linkCard.appendChild(status);
-
-    ui.linkCard = linkCard;
-    ui.urlInput = input;
-    ui.goBtn = go;
-    ui.preview = preview;
-    ui.status = status;
-
-    // — gateway-off explainer, shown instead of the link card —
-    const off = el('div', 'imp-card imp-card--muted');
-    off.id = 'imp-gateway-off';
-    const offHead = el('div', 'imp-card-head');
-    offHead.appendChild(icon('warn', 16));
-    offHead.appendChild(el('h3', 'imp-card-title', 'Adding by link is switched off here'));
-    off.appendChild(offHead);
-    off.appendChild(el('p', 'imp-card-sub',
-      'Importing a series from a link needs the content gateway — a small Cloudflare Worker that fetches the page for you, because a browser cannot read another site directly. ' +
-      'This copy of Offline Reader has none configured (OR_CONFIG.workerBase in js/config.js is empty), so the link box is hidden rather than shown as a button that cannot work. ' +
-      'Deploying your own takes a few minutes and costs nothing on Cloudflare’s free plan — the steps are in worker/README.md. Opening a file below works with no gateway at all.'));
-    ui.gatewayOff = off;
-
     // — file card —
     const fileCard = el('div', 'imp-card');
     const fileHead = el('div', 'imp-card-head');
@@ -2878,37 +2799,11 @@
     manageLink.id = 'imp-manage-link';
     manageLink.addEventListener('click', function () { showView('manage'); });
 
-    view.appendChild(linkCard);
-    view.appendChild(off);
     view.appendChild(fileCard);
     view.appendChild(buildBoughtCard());
     view.appendChild(manageLink);
     parent.appendChild(view);
     ui.addView = view;
-  }
-
-  function updateUrlPreview() {
-    const raw = ui.urlInput.value.trim();
-    const box = ui.preview;
-    box.textContent = '';
-    if (!raw) { box.hidden = true; box.classList.remove('bad'); return; }
-
-    const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : extractUrl(raw);
-    let normalized;
-    try { normalized = normalizeUrl(candidate || raw); }
-    catch (e) {
-      box.hidden = false;
-      box.classList.add('bad');
-      box.appendChild(icon('warn', 13));
-      box.appendChild(el('span', null, e.message));
-      return;
-    }
-    box.hidden = false;
-    box.classList.remove('bad');
-    const guess = guessTypeFromUrl(normalized);
-    box.appendChild(el('span', 'imp-chip', hostOf(normalized)));
-    box.appendChild(el('span', 'imp-chip imp-chip--soft', 'looks like ' + typeLabel(guess).toLowerCase()));
-    box.appendChild(el('span', 'imp-preview-note', 'You can change the type before it is saved.'));
   }
 
   // Status lines that never lie: a phase, a real count where one exists, and a
@@ -3780,16 +3675,9 @@
 
     if (name === 'add') {
       ui.heading.textContent = 'Add a series';
-      syncGatewayVisibility();
     }
     if (name === 'confirm') renderConfirm(false);
     if (name === 'manage') renderManage();
-  }
-
-  function syncGatewayVisibility() {
-    const on = gatewayEnabled();
-    ui.linkCard.hidden = !on;
-    ui.gatewayOff.hidden = on;
   }
 
   // ── Interactive flow drivers ──────────────────────────────────────────────
@@ -3797,59 +3685,6 @@
   function cancelActive() {
     if (activeAbort) { try { activeAbort.abort(); } catch (e) {} }
     activeAbort = null;
-  }
-
-  async function startUrlImport() {
-    buildUi();
-    if (!gatewayEnabled()) { syncGatewayVisibility(); return; }
-
-    const raw = ui.urlInput.value.trim();
-    const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : (extractUrl(raw) || raw);
-    if (!candidate) {
-      setStatus(ui.status, 'error', 'Paste a link first — the address of the series page you read on.');
-      ui.urlInput.focus();
-      return;
-    }
-    lastAttemptedUrl = candidate;
-
-    cancelActive();
-    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-    activeAbort = ctrl;
-    ui.goBtn.disabled = true;
-
-    try {
-      const draft = await prepareUrl(candidate, {
-        signal: ctrl ? ctrl.signal : undefined,
-        onProgress: function (p) {
-          setStatus(ui.status, 'busy', p.message, {
-            cancel: ctrl ? function () { cancelActive(); } : null,
-          });
-        },
-      });
-      activeAbort = null;
-      ui.goBtn.disabled = false;
-      clearStatus(ui.status);
-      currentDraft = draft;
-      showView('confirm');
-    } catch (e) {
-      activeAbort = null;
-      ui.goBtn.disabled = false;
-      if (isAbort(e)) { setStatus(ui.status, 'info', 'Cancelled.'); return; }
-      showImportError(ui.status, e, function () { startUrlImport(); });
-    }
-  }
-
-  function showImportError(target, e, retryFn) {
-    const info = GATEWAY_ERRORS[e.code] || null;
-    const retryable = e.retryable != null ? e.retryable : (info ? info.retry : false);
-    let detail = e.detail || null;
-    if (e.code === 'rate_limited' && e.retryAfter) {
-      detail = 'The gateway asked us to wait about ' + e.retryAfter + ' second' + (e.retryAfter === 1 ? '' : 's') + '.';
-    }
-    setStatus(target, 'error', e.message || 'That import did not work.', {
-      detail: detail,
-      retry: retryable && typeof retryFn === 'function' ? retryFn : null,
-    });
   }
 
   // Native-first file picking. The <input> stays as the fallback and as the
@@ -3909,23 +3744,12 @@
     if (from && from !== SCREEN_ID) returnScreen = from;
 
     currentDraft = null;
-    clearStatus(ui.status);
     clearStatus(ui.fileStatus);
     showView(options.view === 'manage' ? 'manage' : 'add');
-
-    if (typeof options.url === 'string' && options.url) {
-      ui.urlInput.value = options.url;
-      updateUrlPreview();
-    }
 
     if (typeof window.showScreen === 'function') window.showScreen(SCREEN_ID);
     else ui.root.style.display = 'flex';
 
-    // Focus the thing the user came here to use, but never steal focus on a
-    // touch device where it pops the keyboard over the explainer.
-    if (gatewayEnabled() && !options.url && window.matchMedia && window.matchMedia('(hover: hover)').matches) {
-      try { ui.urlInput.focus(); } catch (e) {}
-    }
     return ui.root;
   }
 
@@ -3969,10 +3793,8 @@
     importLibrary: importLibrary,
     isGatewayEnabled: gatewayEnabled,
 
-    // §2.2: URL normalization is SHARED, not twinned — sources.js compares
-    // this function's output against stored sourceUrl values that this same
-    // function produced. It stays in _internals too; promoting it changes no
-    // behavior.
+    // URL normalization, kept public for series added by link in older
+    // builds (their ids derive from it).
     normalizeUrl: normalizeUrl,
 
     // Pure helpers, exposed so the test page can assert on them directly
@@ -3994,77 +3816,19 @@
     },
   };
 
-  // ── Boot: share-target deep link ──────────────────────────────────────────
-  //
-  // manifest.json declares a share_target that maps a shared link to ?add= and
-  // shared prose to ?text=. Sharing into the PWA should land in this flow, not
-  // on the home screen with the link silently dropped.
-
-  function deepLinkUrl() {
-    let params;
-    try { params = new URLSearchParams(window.location.search); }
-    catch (e) { return ''; }
-    const direct = params.get('add') || params.get('url') || '';
-    if (direct) {
-      const found = /^https?:/i.test(direct.trim()) ? direct.trim() : extractUrl(direct);
-      if (found) return found;
-    }
-    const text = params.get('text') || '';
-    if (text) {
-      const found = extractUrl(text);
-      if (found) return found;
-    }
-    return '';
-  }
-
+  // Adding by link is gone: this is an offline reader, and series come in as
+  // files only. Older installs may still carry the retired share target's
+  // ?add= / ?text= parameters in their start URL, so they are stripped
+  // quietly rather than acted on.
   function stripDeepLinkParams() {
-    // Otherwise a refresh (or the SW replaying start_url) re-triggers the flow.
     try {
       const url = new URL(window.location.href);
-      ['add', 'url', 'text', 'title'].forEach(function (k) { url.searchParams.delete(k); });
-      window.history.replaceState({}, '', url.pathname + (url.search || '') + url.hash);
+      let had = false;
+      ['add', 'url', 'text', 'title'].forEach(function (k) {
+        if (url.searchParams.has(k)) { had = true; url.searchParams.delete(k); }
+      });
+      if (had) window.history.replaceState({}, '', url.pathname + (url.search || '') + url.hash);
     } catch (e) { /* history is unavailable in some embedded contexts */ }
-  }
-
-  // Custom-scheme intake (offlinereader://add?url=…) — the native sibling of
-  // the ?add= share target above, same parameter names, same rule: land on
-  // the confirm screen, never in a headless commit. The heuristics are wrong
-  // often enough that skipping the correction screen would salt the library
-  // with mistitled series keyed by ids that then cannot change.
-  function urlFromDeepLink(raw) {
-    let params = null;
-    try { params = new URL(String(raw || '')).searchParams; } catch (e) { params = null; }
-    if (params) {
-      const direct = params.get('url') || params.get('add') || '';
-      if (direct) {
-        const found = /^https?:/i.test(direct.trim()) ? direct.trim() : extractUrl(direct);
-        if (found) return found;
-      }
-      const text = params.get('text') || '';
-      if (text) {
-        const found = extractUrl(text);
-        if (found) return found;
-      }
-    }
-    // A malformed scheme URL often still carries the target in plain sight.
-    return extractUrl(raw);
-  }
-
-  function wireAppUrlOpen() {
-    const P = platform();
-    if (!P || typeof P.onAppUrlOpen !== 'function') return;
-    P.onAppUrlOpen(function (rawUrl) {
-      const found = urlFromDeepLink(rawUrl);
-      if (!found) return;
-      // At a cold launch this event can race the catalogue's boot showScreen —
-      // one task later, the same trick the web share target uses below.
-      setTimeout(function () {
-        openDialog({ url: found });
-        // The lookup runs normalizeUrl and every gateway validation; the user
-        // still confirms before anything is written.
-        if (gatewayEnabled()) startUrlImport();
-      }, 0);
-    });
   }
 
   function boot() {
@@ -4074,20 +3838,10 @@
     // lazily when opened.
     rehydrateAll().catch(function (e) { console.warn('[Importer] page scrub pass failed', e); });
 
-    wireAppUrlOpen();
     wireBackupTriggers();
     offerBackupRestore().catch(function (e) { console.warn('[Importer] backup check failed', e); });
 
-    const shared = deepLinkUrl();
-    if (!shared) return;
     stripDeepLinkParams();
-
-    // The catalogue boots on the same DOMContentLoaded and calls showScreen for
-    // the home screen; deferring by a task lets it finish, then takes over.
-    setTimeout(function () {
-      openDialog({ url: shared });
-      if (gatewayEnabled()) startUrlImport();
-    }, 0);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

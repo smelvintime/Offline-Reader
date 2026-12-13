@@ -186,7 +186,7 @@
     ['light',        'Light',        '#fbfaf8', '#1c1c1f', 'light', true],
     ['cream',        'Cream',        '#faf3e3', '#33302a', 'light', true],
     ['sepia',        'Sepia',        '#f4ecd8', '#43341f', 'light', true],
-    ['tan',          'Tan',          '#e3d2b0', '#3a2c17', 'light', true],
+    ['tan',          'Tan',          '#ebdcbf', '#3a2c17', 'light', true],
     ['nord-light',   'Nord Light',   '#eceff4', '#2e3440', 'light', false],
     ['forest-light', 'Forest Light', '#eaf1ec', '#1d2a23', 'light', false],
   ];

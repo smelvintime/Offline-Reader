@@ -144,10 +144,10 @@
 }
 /* Deeper than sepia — the aged-paperback end of the range. */
 #novel-screen[data-theme='tan'] {
-  --nv-bg: #e3d2b0; --nv-fg: #3a2c17; --nv-muted: #7c6844;
+  --nv-bg: #ebdcbf; --nv-fg: #3a2c17; --nv-muted: #7c6844;
   --nv-surf: rgba(70, 50, 20, 0.09); --nv-surf-2: rgba(70, 50, 20, 0.17);
   --nv-border: rgba(70, 50, 20, 0.24); --nv-accent: #8a4f16;
-  --nv-chrome: rgba(227, 210, 176, 0.78);
+  --nv-chrome: rgba(235, 220, 191, 0.78);
   --nv-shadow: 0 -10px 40px rgba(70, 50, 25, 0.24);
 }
 /* Cool blue-grey, for people who find warm darks muddy. */

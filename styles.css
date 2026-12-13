@@ -1,7 +1,7 @@
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   :root {
-    --bg:       #e3d2b0;
+    --bg:       #ebdcbf;
     --surf:     rgba(58, 44, 23, 0.08);
     --border:   rgba(58, 44, 23, 0.14);
     --accent:   #8a4f16;

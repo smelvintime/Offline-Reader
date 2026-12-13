@@ -771,6 +771,24 @@
 
     view.appendChild(themeRow());
 
+    // First-run setup, again. Guarded: with js/onboarding.js absent the row
+    // is simply not rendered.
+    if (window.Onboarding && typeof window.Onboarding.open === 'function') {
+      const row = el('div', 'set-row');
+      row.appendChild(el('span', 'set-row-label', 'Setup'));
+      const btn = el('button', 'set-nav-btn');
+      btn.type = 'button';
+      btn.appendChild(el('span', null, 'Run setup again'));
+      const chev = el('span', 'set-nav-chev');
+      chev.appendChild(svgIcon(ICONS.chevron, 16, { strokeWidth: 2.2 }));
+      btn.appendChild(chev);
+      btn.addEventListener('click', function () {
+        try { window.Onboarding.open(); } catch (e) {}
+      });
+      row.appendChild(btn);
+      view.appendChild(row);
+    }
+
     // Spoiler guard: chapter titles can give the plot away, so they can be
     // swapped for plain numbers everywhere (series page, both readers, the
     // lock-screen line while listening). The readers read the pref directly.
@@ -930,31 +948,33 @@
     // before they think to worry about it.
     bodyEl.appendChild(focusAccountBlock());
 
-    // The tour button renders only when the tutorial actually exists — a
-    // catalogue that lost fixture:welcome shows the sheet without a dangling
-    // door (§2.1; the validate.js floor guard is the other half).
-    let welcome = null;
-    try {
-      const C = window.Catalogue;
-      if (C && typeof C.getSeries === 'function') welcome = C.getSeries('fixture:welcome');
-    } catch (e) { welcome = null; }
-    if (welcome) {
-      const tour = el('button', 'set-tour-btn', 'Start with the tour');
-      tour.type = 'button';
-      tour.addEventListener('click', function () {
-        // Leaving through the tour settles the pref like any dismissal —
-        // the sheet never re-prompts — then opens the tutorial book.
-        settleFocus('both');
-        try {
-          const C = window.Catalogue;
-          if (C && typeof C.getSeries === 'function' && typeof C.openSeries === 'function') {
-            const s = C.getSeries('fixture:welcome');
-            if (s) C.openSeries(s);
-          }
-        } catch (e) {}
-      });
-      bodyEl.appendChild(tour);
-    }
+    // The tour button is retired: the tutorial book (fixture:welcome) no longer
+    // exists, and first-run setup is js/onboarding.js now. Kept for reference.
+    // // The tour button renders only when the tutorial actually exists — a
+    // // catalogue that lost fixture:welcome shows the sheet without a dangling
+    // // door (§2.1; the validate.js floor guard is the other half).
+    // let welcome = null;
+    // try {
+    //   const C = window.Catalogue;
+    //   if (C && typeof C.getSeries === 'function') welcome = C.getSeries('fixture:welcome');
+    // } catch (e) { welcome = null; }
+    // if (welcome) {
+    //   const tour = el('button', 'set-tour-btn', 'Start with the tour');
+    //   tour.type = 'button';
+    //   tour.addEventListener('click', function () {
+    //     // Leaving through the tour settles the pref like any dismissal —
+    //     // the sheet never re-prompts — then opens the tutorial book.
+    //     settleFocus('both');
+    //     try {
+    //       const C = window.Catalogue;
+    //       if (C && typeof C.getSeries === 'function' && typeof C.openSeries === 'function') {
+    //         const s = C.getSeries('fixture:welcome');
+    //         if (s) C.openSeries(s);
+    //       }
+    //     } catch (e) {}
+    //   });
+    //   bodyEl.appendChild(tour);
+    // }
 
     bodyEl.appendChild(el('p', 'set-sheet-note', 'You can change this any time in Settings.'));
     sheet.appendChild(bodyEl);
@@ -1089,12 +1109,16 @@
     }, 400);
   }
 
+  // First-run is the setup book (js/onboarding.js). The focus sheet above is
+  // kept, unshown, as the fallback for a build without that module.
   function maybeOfferFocus() {
     init();
     if (focusOffered || focusOpen) return;
     if (focusChosen()) return;                    // chosen once — never re-prompt
     if (bodyScreen() === 'upload-screen') return; // never offered on the offline boot path
     focusOffered = true;
+    const O = window.Onboarding;
+    if (O && typeof O.maybeOffer === 'function') { O.maybeOffer(); return; }
     openFocusSheet();
   }
 
@@ -1145,5 +1169,8 @@
     openScreen: openScreen,
     close: close,
     maybeOfferFocus: maybeOfferFocus,
+    // For js/onboarding.js: the swatch table (copy) and the picked theme.
+    themeSwatches: function () { return THEME_SWATCHES.map(function (t) { return t.slice(); }); },
+    currentTheme: function () { return readTheme().theme; },
   };
 })();

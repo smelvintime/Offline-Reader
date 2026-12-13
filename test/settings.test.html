@@ -131,6 +131,29 @@
       assertEq(window.__removed.join(), 'user:gone', 'Delete removes that book only');
       assertEq(document.querySelectorAll('.set-prep-row').length, 1, 'the list re-renders without it');
 
+      // Experimental: read aloud is opt-in, behind a confirm.
+      const vrow = Array.from(document.querySelectorAll('#settings-screen .set-row'))
+        .find(r => /Experimental/.test(r.textContent));
+      assert(vrow && /Read aloud \(voice\)/.test(vrow.textContent), 'Settings has an Experimental read aloud row');
+      const vsw = vrow && vrow.querySelector('[role=switch]');
+      assertEq(Store.prefs.get('voice.enabled', false), false, 'voice.enabled defaults to off');
+      assertEq(vsw && vsw.getAttribute('aria-checked'), 'false', 'the switch starts off');
+      vsw.click();
+      const vdlg = document.querySelector('.set-voice-confirm');
+      assert(vdlg && /Read aloud is rough/.test(vdlg.textContent) && /Good luck\./.test(vdlg.textContent),
+        'turning it on asks first, bluntly');
+      assertEq(Store.prefs.get('voice.enabled', false), false, 'the pref waits for the answer');
+      Array.from(vdlg.querySelectorAll('button')).find(b => b.textContent === 'Cancel').click();
+      assertEq(document.querySelector('.set-voice-confirm'), null, 'Cancel closes the dialog');
+      assertEq(Store.prefs.get('voice.enabled', false), false, 'Cancel keeps it off');
+      assertEq(vsw.getAttribute('aria-checked'), 'false', 'the switch stays off after Cancel');
+      vsw.click();
+      Array.from(document.querySelectorAll('.set-voice-confirm button')).find(b => b.textContent === 'Turn it on anyway').click();
+      assertEq(Store.prefs.get('voice.enabled', false), true, 'Turn it on anyway enables it');
+      vsw.click();
+      assertEq(Store.prefs.get('voice.enabled', false), false, 'turning it off needs no confirm');
+      assertEq(document.querySelector('.set-voice-confirm'), null, 'no dialog on the way off');
+
       const summary = document.getElementById('summary');
       summary.textContent = results.failed === 0
         ? 'ALL GREEN — ' + results.passed + ' assertions'

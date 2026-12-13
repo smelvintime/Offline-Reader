@@ -741,6 +741,89 @@
     return row;
   }
 
+  // ── Experimental: read aloud ─────────────────────────────────────────────
+  //
+  // Off by default and loaded on demand (js/voice-loader.js reacts to the
+  // pref). Turning it on goes through a blunt confirm; off needs none.
+
+  const voiceUi = { scrim: null, sheet: null, confirmBtn: null, last: null };
+
+  function voiceEnabled() { return prefGet('voice.enabled', false) === true; }
+
+  function closeVoiceConfirm() {
+    if (!voiceUi.sheet) return;
+    voiceUi.scrim.remove();
+    voiceUi.sheet.remove();
+    voiceUi.scrim = voiceUi.sheet = voiceUi.confirmBtn = null;
+    setPageInert(false);
+    if (voiceUi.last && document.contains(voiceUi.last)) {
+      try { voiceUi.last.focus(); } catch (e) {}
+    }
+    voiceUi.last = null;
+  }
+
+  function openVoiceConfirm() {
+    if (voiceUi.sheet) return;
+    voiceUi.last = document.activeElement;
+    const scrim = el('div', 'set-scrim');
+    scrim.addEventListener('click', closeVoiceConfirm);
+    const sheet = el('aside', 'set-focus-sheet set-voice-confirm');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', 'Read aloud is rough');
+    const head = el('div', 'set-sheet-head');
+    head.appendChild(el('h2', null, 'Read aloud is rough'));
+    sheet.appendChild(head);
+    const body = el('div', 'set-sheet-body');
+    body.appendChild(el('p', 'set-sheet-note',
+      'This is experimental. It is slow on most phones and only really works well on a computer. ' +
+      'The natural voice is a large download. Expect it to stutter, lag, or not start at all. Good luck.'));
+    const yes = el('button', 'set-tour-btn', 'Turn it on anyway');
+    yes.type = 'button';
+    yes.addEventListener('click', function () {
+      closeVoiceConfirm();
+      prefSet('voice.enabled', true);
+    });
+    const no = el('button', 'set-tour-btn', 'Cancel');
+    no.type = 'button';
+    no.addEventListener('click', closeVoiceConfirm);
+    body.appendChild(yes);
+    body.appendChild(no);
+    sheet.appendChild(body);
+    document.body.appendChild(scrim);
+    document.body.appendChild(sheet);
+    voiceUi.scrim = scrim;
+    voiceUi.sheet = sheet;
+    voiceUi.confirmBtn = yes;
+    setPageInert(true);
+    try { no.focus(); } catch (e) {}
+  }
+
+  function experimentalSection() {
+    const row = el('div', 'set-row');
+    row.appendChild(el('span', 'set-row-label', 'Experimental'));
+    const seg = el('div', 'set-seg');
+    const sw = el('button', null, 'Off');
+    sw.type = 'button';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-label', 'Read aloud (voice)');
+    sw.addEventListener('click', function () {
+      if (voiceEnabled()) prefSet('voice.enabled', false);
+      else openVoiceConfirm();
+    });
+    seg.appendChild(sw);
+    row.appendChild(el('span', 'set-sec-name', 'Read aloud (voice)'));
+    row.appendChild(seg);
+    row.appendChild(el('p', 'set-note', 'Listen to a book read out. Off by default.'));
+    uiSync.push(function () {
+      const on = voiceEnabled();
+      sw.textContent = on ? 'On' : 'Off';
+      sw.setAttribute('aria-checked', String(on));
+      sw.setAttribute('aria-pressed', String(on));
+    });
+    return row;
+  }
+
   // ── Screen assembly ───────────────────────────────────────────────────────
 
   function buildScreen() {
@@ -827,6 +910,8 @@
       row.appendChild(btn);
       view.appendChild(row);
     }
+
+    view.appendChild(experimentalSection());
 
     ui.root = root;
     document.body.appendChild(root);
@@ -1043,6 +1128,7 @@
       inerted = [];
       Array.prototype.forEach.call(document.body.children, function (n) {
         if (n === focusUi.scrim || n === focusUi.sheet) return;
+        if (n === voiceUi.scrim || n === voiceUi.sheet) return;
         if (n.tagName === 'SCRIPT') return;
         if (!n.inert) { n.inert = true; inerted.push(n); }
       });
@@ -1103,6 +1189,7 @@
   function onKeydown(e) {
     if (e.key !== 'Escape') return;
     if (focusOpen) { settleFocus('both'); return; }
+    if (voiceUi.sheet) { closeVoiceConfirm(); return; }
     if (bodyScreen() === SCREEN_ID) close();
   }
 
@@ -1116,7 +1203,7 @@
       const d = ev && ev.detail;
       const key = d ? d.key : undefined;
       const isApp = typeof key === 'string' && key.indexOf('app.') === 0;
-      if (key !== null && key !== 'home.sections' && !isApp) return;
+      if (key !== null && key !== 'home.sections' && key !== 'voice.enabled' && !isApp) return;
       if (key === null || key === 'home.sections' || key === 'app.focus') renderLayoutRows();
       uiSync.forEach(function (fn) {
         try { fn(); } catch (e) {}

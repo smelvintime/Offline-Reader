@@ -27,6 +27,7 @@ const SHELL_ASSETS = [
   './js/covers.js',
   './js/image-zoom.js',
   './js/reader.js',
+  './js/voice-loader.js',
   './js/novel-voice.js',
   './js/novel-voice-worker.js',
   './js/voice-native-tokenizer.mjs',

@@ -259,7 +259,10 @@
        screen but must precede novel-reader so the reader sees
        window.NovelVoice when it builds its header (§2.14); it is optional —
        delete the file and the Listen button simply does not render. -->
-  <script src="./js/novel-voice.js"></script>
+  <!-- <script src="./js/novel-voice.js"></script>
+       Now loaded on demand by js/voice-loader.js while the Settings "Read aloud"
+       switch (voice.enabled, default off) is on. -->
+  <script src="./js/voice-loader.js"></script>
   <script src="./js/novel-reader.js"></script>
   <script src="./js/importer.js"></script>
   <script src="./js/goals.js"></script>

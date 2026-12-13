@@ -506,6 +506,24 @@
     disposers.push(function () { target.removeEventListener(type, fn, opts); });
   }
 
+  // The voice module can arrive or leave after the header was built (Settings
+  // switch), so the Listen button is reconciled with window.NovelVoice on open.
+  function syncListen() {
+    if (!dom.header) return;
+    if (window.NovelVoice && !dom.listenBtn) {
+      const btn = iconBtn('Listen', 'listen');
+      btn.setAttribute('aria-pressed', 'false');
+      btn.addEventListener('click', function () {
+        if (window.NovelVoice && typeof window.NovelVoice.toggle === 'function') window.NovelVoice.toggle();
+      });
+      dom.header.insertBefore(btn, dom.fsBtn || dom.settingsBtn);
+      dom.listenBtn = btn;
+    } else if (!window.NovelVoice && dom.listenBtn) {
+      dom.listenBtn.remove();
+      dom.listenBtn = null;
+    }
+  }
+
   // ─────────────────────────────────────────────────────────────────────────
   // DOM construction — every class name here comes from css/novel.css
   // ─────────────────────────────────────────────────────────────────────────
@@ -3583,6 +3601,7 @@
         return Promise.resolve(false);
       }
       ensureDom();
+      syncListen();
       resetSession();
       wire();
 

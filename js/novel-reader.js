@@ -3335,13 +3335,14 @@
 
   const AS_KEY = 'novel.autoscroll';
   const AS_JUMP_LEVELS = [8, 6, 4, 3, 2, 1.5, 1, 0.75, 0.5];   // seconds between jumps
-  const AS_SPEED_LEVELS = [0.25, 0.4, 0.65, 1.0, 1.4, 2.0, 2.8, 4.0];
+  const AS_SPEED_LEVELS = [0.15, 0.25, 0.4, 0.65, 1.0, 1.4, 2.0];
+  const AS_DEFAULT_SPEED = 3;
   const AS_JUMP_MS = 250;
   const AS_END_PATIENCE_MS = 4000;  // endless: how long to wait for the next chapter
   let asBarOpen = false;
   let asRunning = false;
   let asScrollMode = 'smooth';
-  let asSpeedIdx = 3;
+  let asSpeedIdx = AS_DEFAULT_SPEED;
   let asJumpIdx = 3;
   let asRaf = 0;
   let asTimer = 0;
@@ -3354,7 +3355,10 @@
   function readAutoscrollPref() {
     const s = appGet(AS_KEY, null);
     if (!s || typeof s !== 'object') return;
-    if (Number.isInteger(s.speedIdx) && s.speedIdx >= 0 && s.speedIdx < AS_SPEED_LEVELS.length) asSpeedIdx = s.speedIdx;
+    // Readers who saved the former +4 setting now get +3.
+    if (Number.isInteger(s.speedIdx) && s.speedIdx >= 0) {
+      asSpeedIdx = Math.min(s.speedIdx, AS_SPEED_LEVELS.length - 1);
+    }
     if (Number.isInteger(s.jumpIdx) && s.jumpIdx >= 0 && s.jumpIdx < AS_JUMP_LEVELS.length) asJumpIdx = s.jumpIdx;
     if (s.mode === 'smooth' || s.mode === 'jump') asScrollMode = s.mode;
   }
@@ -3418,9 +3422,8 @@
     if (timed) {
       label.textContent = AS_JUMP_LEVELS[asJumpIdx] + 's';
     } else {
-      const diff = asSpeedIdx - 3;
+      const diff = asSpeedIdx - AS_DEFAULT_SPEED;
       if (diff === 0) label.textContent = '•';
-      else if (diff === 4) label.textContent = 'IV';
       else {
         const count = Math.abs(diff), spacing = 5;
         const start = 12 - ((count - 1) * spacing / 2);

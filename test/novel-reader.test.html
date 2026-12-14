@@ -1294,10 +1294,17 @@ const T = {
     ok(q('.nv-as-toggle').getAttribute('aria-pressed') === 'true', 'the toggle reads as pressed');
     ok(!q('.nv-as-mode').hidden, 'the style switch shows in a scroll mode');
 
+    const speedLabel = () => q('.nv-as-label').getAttribute('aria-label');
+    ok(label() === '•' && speedLabel() === 'Speed 4 of 7', 'smooth starts at the middle dot', speedLabel());
+    for (let i = 0; i < 4; i++) q('.nv-as-btn[aria-label="Slower"]').click();
+    ok(speedLabel() === 'Speed 1 of 7', 'smooth stops at -3', speedLabel());
+
     // Fastest smooth speed, then play.
     for (let i = 0; i < 8; i++) q('.nv-as-btn[aria-label="Faster"]').click();
+    ok(speedLabel() === 'Speed 7 of 7' && q('.nv-as-label').querySelectorAll('line').length === 3,
+       'smooth stops at three bars', speedLabel());
     const saved = Store.prefs.get('novel.autoscroll', null);
-    ok(saved && saved.speedIdx === 7 && saved.mode === 'smooth', 'speed and style persist in novel.autoscroll', JSON.stringify(saved));
+    ok(saved && saved.speedIdx === 6 && saved.mode === 'smooth', 'speed and style persist in novel.autoscroll', JSON.stringify(saved));
     const top0 = vp().scrollTop;
     play().click();
     ok(playing(), 'play flips to pause');

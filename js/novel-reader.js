@@ -2722,12 +2722,6 @@
   }
 
   function toggleChrome(force) {
-    // A tap while auto-scroll runs stops it and brings the chrome back, the way
-    // the image reader does. Explicit calls (force given) are not taps.
-    if (force === undefined && asRunning) {
-      stopAutoscroll();
-      force = false;
-    }
     const hide = force === undefined ? !chromeHidden() : !!force;
     dom.root.classList.toggle('nv-chrome-hidden', hide);
     // One call covers both directions: arming is a no-op while the chrome is
@@ -3415,6 +3409,9 @@
       : asSvg(16, true, [['path', { d: 'M5 3l14 9-14 9V3z' }]]));
     if (!asRunning) dom.asPlay.firstChild.style.transform = 'translateX(1px)';
     dom.asPlay.setAttribute('aria-label', asRunning ? 'Pause auto-scroll' : 'Start auto-scroll');
+    const toggleLabel = dom.zMid.getAttribute('aria-label');
+    dom.zPrev.setAttribute('aria-label', asRunning ? toggleLabel : 'Previous page');
+    dom.zNext.setAttribute('aria-label', asRunning ? toggleLabel : 'Next page');
 
     // Speed label: dots-and-bars for smooth, seconds for the timed styles.
     const label = dom.asLabel;
@@ -3479,8 +3476,7 @@
       return;
     }
     asRunning = true; asLastT = 0; asAcc = 0; asJumping = false; asEndSince = 0;
-    // The reader gets out of the way, as in the image reader. A tap brings the
-    // chrome back and stops the run (toggleChrome).
+    // Start unobstructed. Taps can show and hide the controls during playback.
     toggleChrome(true);
     kickAutoscroll();
     syncAutoscrollUI();
@@ -3602,10 +3598,13 @@
     if (wired) return;
     wired = true;
 
-    // Tap zones (paged). The zones sit above the prose only in paged mode.
-    on(dom.zPrev, 'click', function () { if (!swallowClick()) prevPage(); });
-    on(dom.zNext, 'click', function () { if (!swallowClick()) nextPage(); });
-    on(dom.zMid,  'click', function () { if (!swallowClick()) toggleChrome(); });
+    // While pages turn automatically, a tap anywhere toggles the controls.
+    on(dom.zones, 'click', function (e) {
+      if (swallowClick()) return;
+      if (asRunning || e.target === dom.zMid) toggleChrome();
+      else if (e.target === dom.zPrev) prevPage();
+      else if (e.target === dom.zNext) nextPage();
+    });
 
     // Tapping the prose in the scroll modes toggles chrome, but only when it is
     // really a tap: not a text selection, not a control, not a link.
@@ -3675,9 +3674,27 @@
     on(dom.asPlay, 'click', function () { asRunning ? stopAutoscroll() : startAutoscroll(); });
     on(dom.asFaster, 'click', function () { stepAutoscrollSpeed(1); });
     on(dom.asSlower, 'click', function () { stepAutoscrollSpeed(-1); });
-    ['wheel', 'touchstart', 'pointerdown'].forEach(function (t) {
-      on(dom.viewport, t, stopAutoscroll, { passive: true });
-      on(dom.zones, t, stopAutoscroll, { passive: true });
+    on(dom.viewport, 'wheel', stopAutoscroll, { passive: true });
+    on(dom.zones, 'wheel', stopAutoscroll, { passive: true });
+
+    // Wait for a drag before taking over. A native touch pan may cancel
+    // the pointer stream before a movement reaches the threshold.
+    let press = null;
+    on(dom.viewport, 'pointerdown', function (e) {
+      if (!asRunning) return;
+      if (e.target.closest('button, a, input, select, textarea')) { stopAutoscroll(); return; }
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    }, { passive: true });
+    on(dom.viewport, 'pointermove', function (e) {
+      if (!press || e.pointerId !== press.id || !e.buttons) return;
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < SWIPE_SLOP) return;
+      press = null;
+      stopAutoscroll();
+    }, { passive: true });
+    on(dom.viewport, 'pointerup', function () { press = null; });
+    on(dom.viewport, 'pointercancel', function () {
+      press = null;
+      stopAutoscroll();
     });
     on(document, 'visibilitychange', function () { if (document.hidden) stopAutoscroll(); });
 
@@ -3871,6 +3888,7 @@
     const dy = e.clientY - drag.y0;
     if (!drag.active) {
       if (Math.abs(dx) < SWIPE_SLOP || Math.abs(dx) <= Math.abs(dy)) return;
+      stopAutoscroll();
       drag.active = true;
       // Now that this is a drag, hold the pointer: the rest of it must reach us
       // even if it leaves the overlay or the window.

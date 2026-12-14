@@ -1316,23 +1316,29 @@ const T = {
     // The reader stays true to position while it scrolls.
     await wait(400);
     ok(window.NovelReader.state().pct > 0, 'progress tracks the auto-scroll', window.NovelReader.state().pct);
-
-    // Tapping the prose stops it and brings the chrome back.
-    vp().click();
-    ok(!playing(), 'a tap stops it');
-    ok(!window.NovelReader.state().chromeHidden, 'and brings the chrome back');
+    // A touch starts with pointerdown and touchstart, before the click.
+    const tap = target => {
+      target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', buttons: 1 }));
+      target.dispatchEvent(new Event('touchstart', { bubbles: true }));
+      target.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
+      target.click();
+    };
+    tap(vp());
+    ok(playing() && !window.NovelReader.state().chromeHidden, 'a tap shows controls without pausing');
     const top2 = vp().scrollTop;
     await wait(250);
-    ok(Math.abs(vp().scrollTop - top2) < 2, 'it stays stopped');
-
-    // Pause button.
-    play().click();
-    await wait(200);
+    ok(vp().scrollTop > top2, 'scrolling continues with the controls visible');
+    tap(vp());
+    ok(playing() && window.NovelReader.state().chromeHidden, 'another tap hides controls without pausing');
+    tap(vp());
     play().click();
     ok(!playing(), 'the pause button stops it');
+    const paused = vp().scrollTop;
+    await wait(200);
+    ok(Math.abs(vp().scrollTop - paused) < 2, 'it stays paused');
 
-    // User input takes the page back: wheel, touch and keys.
-    for (const how of ['wheel', 'touchstart', 'key']) {
+    // Native touch scrolling cancels the pointer stream.
+    for (const how of ['wheel', 'pointercancel', 'key']) {
       play().click();
       if (how === 'key') this.press('PageDown');
       else vp().dispatchEvent(new Event(how, { bubbles: true }));
@@ -1384,6 +1390,11 @@ const T = {
     // restart at zero when an automatic turn enters the next chapter.
     const beforeTurn = window.NovelReader.state();
     play().click();
+    tap(q('.nv-zone-next'));
+    ok(playing() && !window.NovelReader.state().chromeHidden && window.NovelReader.state().page === beforeTurn.page,
+       'tapping the edge shows controls without interrupting automatic turns');
+    tap(q('.nv-zone-mid'));
+    ok(playing() && window.NovelReader.state().chromeHidden, 'a second tap hides the controls in paged mode');
     await wait(1400);
     const afterTurn = window.NovelReader.state();
     ok(afterTurn.chapterIndex === beforeTurn.chapterIndex + 1 ||

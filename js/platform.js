@@ -1236,6 +1236,82 @@
     },
   };
 
+  // ── iOS viewport heal ─────────────────────────────────────────────────────
+  //
+  // On iPhone, in the home-screen web app (and WKWebView), the first time the
+  // keyboard opens the layout viewport shrinks by roughly the keyboard's
+  // accessory strip (~55-60 px) and does not grow back when the keyboard
+  // closes. innerHeight, 100dvh and `position: fixed; inset: 0` all follow the
+  // short viewport, so every bottom bar (the novel reader's footer most
+  // visibly) floats that far above the screen edge with a dead band under it,
+  // until the app is force-quit. CSS cannot fix it: the viewport itself is
+  // wrong. Flipping a full-height element's display forces WebKit to measure
+  // the viewport again, which restores it. The flip happens inside one task,
+  // so nothing paints in between.
+  //
+  // Only runs where the bug lives (iOS, standalone or native) and only when the
+  // height is actually short of the tallest seen at this width, so a rotation
+  // or a still-open keyboard never triggers it.
+  const viewportHeal = (function () {
+    const ua = navigator.userAgent || '';
+    const iOS = os === 'ios' || /iP(hone|ad|od)/.test(ua)
+      || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const standalone = isNative || navigator.standalone === true
+      || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    if (!iOS || !standalone) return function () { return false; };
+
+    const tallest = {};   // innerWidth → tallest innerHeight seen at that width
+    function note() {
+      const w = window.innerWidth;
+      if (!(tallest[w] >= window.innerHeight)) tallest[w] = window.innerHeight;
+    }
+    note();
+    window.addEventListener('resize', note);
+
+    function editing() {
+      const a = document.activeElement;
+      if (!a || a === document.body) return false;
+      const tag = a.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || a.isContentEditable;
+    }
+
+    function heal() {
+      if (editing()) return false;
+      const short = (tallest[window.innerWidth] || 0) - window.innerHeight;
+      if (short <= 4) return false;
+      const body = document.body;
+      if (!body) return false;
+      // display:none drops every scroll offset under it; put them back.
+      const saved = [];
+      document.querySelectorAll('*').forEach(function (el) {
+        if (el.scrollTop || el.scrollLeft) saved.push([el, el.scrollTop, el.scrollLeft]);
+      });
+      const sx = window.scrollX, sy = window.scrollY;
+      const prev = body.style.display;
+      body.style.display = 'none';
+      void body.offsetHeight;
+      body.style.display = prev;
+      void body.offsetHeight;
+      saved.forEach(function (s) { s[0].scrollTop = s[1]; s[0].scrollLeft = s[2]; });
+      window.scrollTo(sx, sy);
+      note();
+      return true;
+    }
+
+    // The keyboard takes a moment to finish closing; heal after it has.
+    let timer = 0;
+    function soon() {
+      clearTimeout(timer);
+      timer = setTimeout(heal, 350);
+    }
+    document.addEventListener('focusout', soon, true);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') soon();
+    });
+    window.addEventListener('pageshow', soon);
+    return heal;
+  })();
+
   // ── Public surface ────────────────────────────────────────────────────────
 
   window.Platform = {
@@ -1283,6 +1359,9 @@
     onAppUrlOpen: onAppUrlOpen,
 
     fullscreen: fullscreen,
+
+    /** Restores the iOS viewport if the keyboard left it short. True if it did. */
+    healViewport: viewportHeal,
 
     backup: {
       write: backupWrite,

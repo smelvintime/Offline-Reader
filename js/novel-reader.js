@@ -1919,7 +1919,9 @@
       // same sentence twice, once for the img and once for the figcaption.
       img.alt = '';
       // A dead illustration should cost zero layout, not a broken-image glyph.
-      img.addEventListener('error', function () { fig.classList.add('nv-img-failed'); onImageSettled(fig); }, { once: true });
+      // Settle first: a failed figure is display:none, and a hidden box has
+      // no position to tell whether it was above or below the reader.
+      img.addEventListener('error', function () { onImageSettled(fig); fig.classList.add('nv-img-failed'); }, { once: true });
       img.addEventListener('load', function () { onImageSettled(fig); }, { once: true });
       img.src = window.proxyImageUrl ? window.proxyImageUrl(src) : src;
       fig.appendChild(img);

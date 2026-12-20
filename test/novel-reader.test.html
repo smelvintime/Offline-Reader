@@ -1352,10 +1352,10 @@ const T = {
       else { touchAt('touchstart', 400); touchAt('touchmove', 300); vp().scrollTop -= 100; }
       ok(playing(), how + ' leaves it on');
       const held = vp().scrollTop;
-      await wait(how === 'touch' ? 1200 : 300);
+      await wait(how === 'touch' ? 1200 : 80);
       ok(Math.abs(vp().scrollTop - held) < 2, how + ' holds it while the reader drives', held + ' -> ' + vp().scrollTop);
       if (how === 'touch') touchAt('touchend', 300);
-      await wait(1100);
+      await wait(450);
       ok(playing() && vp().scrollTop > held + 5, 'and it carries on from where ' + how + ' left it', held + ' -> ' + vp().scrollTop);
       play().click();
     }

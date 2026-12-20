@@ -43,12 +43,12 @@ Learned the hard way; each of these has cost a cycle at least once.
   (Chromium and Firefox get `credentialless`, which is forgiving). Hot-linked
   covers falling back to generated art on iPhone is that, and it is accepted.
 
-- **A new fixed bottom bar, sheet or toast must join the `html.vp-short` list
-  at the end of `styles.css`.** iOS can leave the viewport ~55 px shorter than
-  the iPhone screen (keyboard is the usual trigger, and forcing a re-measure
-  did not stick). `platform.js` measures the loss against the physical screen
-  and those rules push each layer back down. CI enforces the list
-  (`scripts/check-viewport-guard.mjs`).
+- **In the installed iPhone app, size the root in `vh`, never `dvh`.** iOS
+  launches the Home Screen app one status bar short of the screen and only
+  grows it if the document asks for more. A `dvh` root never asks, and every
+  bottom bar floats over a dead band that fixed content cannot paint into
+  (pushing bars down just clips them). The `(display-mode: standalone)` rule
+  in `styles.css` holds this; CI checks it (`scripts/check-viewport-guard.mjs`).
 
 - **Capacitor serves the native app over a custom URL scheme.** A scheme
   handler only answers the request types it implements, so prefer `GET` over

@@ -1,57 +1,42 @@
 #!/usr/bin/env node
-// Fail if a position: fixed layer anchored to the bottom of the screen is not
-// covered by the iPhone short-viewport rules at the end of styles.css.
+// Fail if the installed iPhone app could lose the bottom of the screen again.
 //
-// iOS can leave the layout viewport ~55 px shorter than the screen, and any
-// fixed layer that sits on the viewport's bottom edge then floats above the
-// real bottom with a dead band under it. platform.js measures the loss and
-// styles.css pushes every listed layer back down (html.vp-short …). A new
-// bottom bar, sheet or toast that is not on that list brings the gap back,
-// only on a real iPhone, only some of the time. Hence this check.
+// With viewport-fit=cover and the black-translucent status bar, iOS launches
+// the Home Screen app one status bar (~55-60 pt) short of the screen and only
+// grows it if the document asks for more. A root sized in dvh never asks, so
+// every bottom bar floats above a dead band that nothing can paint into. That
+// cost three rounds to find (PR 126 forced a re-measure, PR 129 pushed the
+// bars down into the band and got them clipped). The fix is one CSS rule in
+// styles.css; this check keeps it there and keeps it last.
 //
 //   node scripts/check-viewport-guard.mjs
 //
-// Exit 0 = every bottom-anchored fixed rule is covered, 1 = one is missing.
+// Exit 0 = fine, 1 = the rule is missing or something overrides it.
 
-import { readFileSync, readdirSync } from 'fs';
+import { readFileSync } from 'fs';
 
-const files = ['styles.css', ...readdirSync('css').filter((f) => f.endsWith('.css')).map((f) => 'css/' + f)];
+const css = readFileSync('styles.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const errors = [];
 
-// Flat rule scan: good enough for this codebase's CSS (no nesting; @media and
-// @supports blocks only wrap plain rules).
-function rules(text) {
-  const out = [];
-  const clean = text.replace(/\/\*[\s\S]*?\*\//g, '');
-  const re = /([^{}]+)\{([^{}]*)\}/g;
-  let m;
-  while ((m = re.exec(clean))) {
-    out.push({ selectors: m[1].trim().replace(/^@[^{]*$/, ''), body: m[2] });
-  }
-  return out;
-}
+const standalone = /@media\s*\(display-mode:\s*standalone\)[^{]*\{\s*html,\s*body[^{]*\{\s*min-height:\s*100vh;?\s*\}/;
+const m = standalone.exec(css);
+if (!m) errors.push('styles.css lost the (display-mode: standalone) rule that sizes html, body at min-height: 100vh.');
+if (!/html\.ios-standalone\s*,/.test(css)) errors.push('styles.css lost the html.ios-standalone fallback rule.');
 
-const guarded = new Set();
-const anchored = [];
-for (const file of files) {
-  for (const r of rules(readFileSync(file, 'utf8'))) {
-    const sels = r.selectors.split(',').map((s) => s.trim()).filter(Boolean);
-    if (sels.every((s) => s.startsWith('html.vp-short '))) {
-      sels.forEach((s) => guarded.add(s.slice('html.vp-short '.length)));
-      continue;
-    }
-    if (!/position\s*:\s*fixed/.test(r.body)) continue;
-    // Anchored to the bottom edge: inset (all sides) or an explicit bottom.
-    if (!/(^|[;\s])(inset|bottom)\s*:/.test(r.body)) continue;
-    if (/(^|[;\s])bottom\s*:\s*auto/.test(r.body)) continue;
-    sels.forEach((s) => anchored.push({ file, sel: s }));
+// Nothing after the standalone rule may size the root in dvh/svh again.
+if (m) {
+  const after = css.slice(m.index + m[0].length);
+  if (/(^|[}\s,])(html|body)\s*[,{][^}]*min-height:\s*100[ds]vh/.test(after)) {
+    errors.push('a rule after the standalone fix sizes html/body in dvh or svh, which brings the gap back.');
   }
 }
 
-const missing = anchored.filter((a) => !guarded.has(a.sel));
-if (missing.length) {
-  console.error('check-viewport-guard: these fixed layers sit on the bottom edge but are not in the');
-  console.error('html.vp-short rules at the end of styles.css, so the iPhone bottom gap would come back:');
-  for (const m of missing) console.error('  ' + m.file + ': ' + m.sel);
+const meta = readFileSync('index.html', 'utf8');
+if (!/viewport-fit=cover/.test(meta)) errors.push('index.html viewport meta lost viewport-fit=cover.');
+
+if (errors.length) {
+  console.error('check-viewport-guard: the iPhone Home Screen bottom gap would come back:');
+  for (const e of errors) console.error('  ' + e);
   process.exit(1);
 }
-console.log('check-viewport-guard: OK — ' + anchored.length + ' bottom-anchored fixed layer(s), all covered');
+console.log('check-viewport-guard: OK — installed-app root is sized in vh');

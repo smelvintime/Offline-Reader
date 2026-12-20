@@ -1236,80 +1236,89 @@
     },
   };
 
-  // ── iOS viewport heal ─────────────────────────────────────────────────────
+  // ── iPhone short-viewport guard ───────────────────────────────────────────
   //
-  // On iPhone, in the home-screen web app (and WKWebView), the first time the
-  // keyboard opens the layout viewport shrinks by roughly the keyboard's
-  // accessory strip (~55-60 px) and does not grow back when the keyboard
-  // closes. innerHeight, 100dvh and `position: fixed; inset: 0` all follow the
-  // short viewport, so every bottom bar (the novel reader's footer most
-  // visibly) floats that far above the screen edge with a dead band under it,
-  // until the app is force-quit. CSS cannot fix it: the viewport itself is
-  // wrong. Flipping a full-height element's display forces WebKit to measure
-  // the viewport again, which restores it. The flip happens inside one task,
-  // so nothing paints in between.
+  // On iPhone, in the home-screen web app and in the native app's WKWebView,
+  // iOS sometimes leaves the layout viewport shorter than the screen: the first
+  // keyboard is the common trigger, but not the only one. innerHeight, 100dvh
+  // and `position: fixed; inset: 0` all follow the short viewport, so every
+  // bottom bar floats ~55 px above the screen edge with a dead band under it
+  // until the app is force-quit. Nothing in the page can make WebKit re-measure
+  // reliably (forcing a relayout was tried in PR 126 and the gap came back).
   //
-  // Only runs where the bug lives (iOS, standalone or native) and only when the
-  // height is actually short of the tallest seen at this width, so a rotation
-  // or a still-open keyboard never triggers it.
-  const viewportHeal = (function () {
+  // So the layout stops trusting the viewport's bottom edge instead. On an
+  // iPhone running full screen, the app always fills the physical screen, and
+  // the screen's size is known. The difference is published as --vp-lost on
+  // <html> (with the class vp-short), and the fixed bottom layers in
+  // styles.css extend down by exactly that much. While a text field has focus
+  // the short height is the keyboard's doing and is left alone.
+  //
+  // Not on iPad (Split View and Stage Manager windows are legitimately smaller
+  // than the screen) and not in a Safari tab (its toolbars take real space).
+  const viewportGuard = (function () {
     const ua = navigator.userAgent || '';
-    const iOS = os === 'ios' || /iP(hone|ad|od)/.test(ua)
-      || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-    const standalone = isNative || navigator.standalone === true
-      || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-    if (!iOS || !standalone) return function () { return false; };
-
-    const tallest = {};   // innerWidth → tallest innerHeight seen at that width
-    function note() {
-      const w = window.innerWidth;
-      if (!(tallest[w] >= window.innerHeight)) tallest[w] = window.innerHeight;
-    }
-    note();
-    window.addEventListener('resize', note);
+    const iPhone = /iPhone|iPod/.test(ua);
+    const fullScreen = isNative || navigator.standalone === true
+      || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    const root = document.documentElement;
+    let lost = 0;
+    if (!iPhone || !fullScreen) return function () { return 0; };
 
     function editing() {
       const a = document.activeElement;
       if (!a || a === document.body) return false;
       const tag = a.tagName;
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || a.isContentEditable;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!a.isContentEditable;
     }
 
-    function heal() {
-      if (editing()) return false;
-      const short = (tallest[window.innerWidth] || 0) - window.innerHeight;
-      if (short <= 4) return false;
-      const body = document.body;
-      if (!body) return false;
-      // display:none drops every scroll offset under it; put them back.
-      const saved = [];
-      document.querySelectorAll('*').forEach(function (el) {
-        if (el.scrollTop || el.scrollLeft) saved.push([el, el.scrollTop, el.scrollLeft]);
-      });
-      const sx = window.scrollX, sy = window.scrollY;
-      const prev = body.style.display;
-      body.style.display = 'none';
-      void body.offsetHeight;
-      body.style.display = prev;
-      void body.offsetHeight;
-      saved.forEach(function (s) { s[0].scrollTop = s[1]; s[0].scrollLeft = s[2]; });
-      window.scrollTo(sx, sy);
-      note();
-      return true;
+    // The screen's height in the current orientation. screen.width/height are
+    // portrait-fixed on iOS, so pick by which way the window is wider.
+    function screenHeight() {
+      const a = screen.width, b = screen.height;
+      if (!a || !b) return 0;
+      return window.innerWidth > window.innerHeight ? Math.min(a, b) : Math.max(a, b);
     }
 
-    // The keyboard takes a moment to finish closing; heal after it has.
+    function measure() {
+      let next = 0;
+      if (!editing()) {
+        const gap = screenHeight() - window.innerHeight;
+        // A real loss is a strip, never most of the screen: anything bigger is
+        // a keyboard, a rotation in flight or a window we do not understand.
+        if (gap > 2 && gap <= 160) next = Math.round(gap);
+      }
+      if (next !== lost) {
+        lost = next;
+        if (lost) {
+          root.style.setProperty('--vp-lost', lost + 'px');
+          root.classList.add('vp-short');
+        } else {
+          root.style.removeProperty('--vp-lost');
+          root.classList.remove('vp-short');
+        }
+      }
+      return lost;
+    }
+
     let timer = 0;
     function soon() {
+      measure();
+      // Again once a keyboard or rotation animation has settled.
       clearTimeout(timer);
-      timer = setTimeout(heal, 350);
+      timer = setTimeout(measure, 400);
     }
+    window.addEventListener('resize', soon);
+    window.addEventListener('orientationchange', soon);
+    window.addEventListener('pageshow', soon);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', soon);
+    document.addEventListener('focusin', soon, true);
     document.addEventListener('focusout', soon, true);
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') soon();
     });
-    window.addEventListener('pageshow', soon);
-    return heal;
+    measure();
+    domReady.then(soon);
+    return measure;
   })();
 
   // ── Public surface ────────────────────────────────────────────────────────
@@ -1360,8 +1369,8 @@
 
     fullscreen: fullscreen,
 
-    /** Restores the iOS viewport if the keyboard left it short. True if it did. */
-    healViewport: viewportHeal,
+    /** Re-measures the iPhone short-viewport gap (px, 0 when none); see above. */
+    viewportLost: viewportGuard,
 
     backup: {
       write: backupWrite,

@@ -43,6 +43,13 @@ Learned the hard way; each of these has cost a cycle at least once.
   (Chromium and Firefox get `credentialless`, which is forgiving). Hot-linked
   covers falling back to generated art on iPhone is that, and it is accepted.
 
+- **A new fixed bottom bar, sheet or toast must join the `html.vp-short` list
+  at the end of `styles.css`.** iOS can leave the viewport ~55 px shorter than
+  the iPhone screen (keyboard is the usual trigger, and forcing a re-measure
+  did not stick). `platform.js` measures the loss against the physical screen
+  and those rules push each layer back down. CI enforces the list
+  (`scripts/check-viewport-guard.mjs`).
+
 - **Capacitor serves the native app over a custom URL scheme.** A scheme
   handler only answers the request types it implements, so prefer `GET` over
   `HEAD` for anything the app probes for. The WebView is also **not**

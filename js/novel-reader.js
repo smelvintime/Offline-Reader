@@ -3359,7 +3359,11 @@
   const AS_DEFAULT_SPEED = 3;
   const AS_JUMP_MS = 250;
   const AS_END_PATIENCE_MS = 4000;  // endless: how long to wait for the next chapter
-  const AS_RESUME_MS = 700;         // quiet time after a manual scroll before it carries on
+  // Quiet time after a manual scroll before it carries on. Short enough to
+  // feel instant on release; still long enough to span the gaps in a wheel or
+  // momentum stream, so it never writes scrollTop over an iOS glide (which
+  // would stop the glide dead).
+  const AS_RESUME_MS = 150;
   let asBarOpen = false;
   let asRunning = false;
   let asScrollMode = 'smooth';

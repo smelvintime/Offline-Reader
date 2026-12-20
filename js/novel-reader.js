@@ -683,7 +683,8 @@
     asFaster.setAttribute('aria-label', 'Faster');
     asPlay.setAttribute('aria-label', 'Start auto-scroll');
     asLabel.setAttribute('role', 'status');
-    asBar.append(asModeBtn, asDivider, asSlower, asPlay, asLabel, asFaster);
+    // The reading sits at the far end, after the controls that change it.
+    asBar.append(asModeBtn, asDivider, asSlower, asPlay, asFaster, asLabel);
     root.appendChild(asBar);
 
     // ── Scrim + settings sheet ────────────────────────────────────────────

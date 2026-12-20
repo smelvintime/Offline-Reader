@@ -1388,6 +1388,8 @@ const T = {
     await wait(100);
     const ch0 = window.NovelReader.state().chapterIndex;
     vp().scrollTop = vp().scrollHeight - vp().clientHeight - 300;
+    // Let the jump's own late-image settle land first: it is not under test.
+    await wait(400);
     // Track every frame: the page must only ever move forward. The next
     // chapter's arrival used to resize .nv-measure, and the resize settle
     // snapped the reader back to the start of the anchored line.

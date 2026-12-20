@@ -1967,7 +1967,10 @@
   let prefetchTimer = 0;
   function onImageSettled(fig) {
     if (!state.open) return;
-    if (state.mode === 'paged' || !fig || !fig.isConnected) imgSettleAbove = true;
+    // A plate whose section was emptied or dropped before it finished has
+    // nothing left to move.
+    if (fig && !fig.isConnected) return;
+    if (state.mode === 'paged' || !fig) imgSettleAbove = true;
     else {
       const line = dom.viewport.getBoundingClientRect().top + stagePadTop();
       if (fig.getBoundingClientRect().top < line) imgSettleAbove = true;

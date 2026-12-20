@@ -1337,13 +1337,31 @@ const T = {
     await wait(200);
     ok(Math.abs(vp().scrollTop - paused) < 2, 'it stays paused');
 
-    // Native touch scrolling cancels the pointer stream.
-    for (const how of ['wheel', 'pointercancel', 'key']) {
+    // Scrolling by hand holds it, then it carries on from the new place.
+    const touchAt = (type, y) => {
+      const ev = new Event(type, { bubbles: true });
+      Object.defineProperty(ev, 'touches', { value: type === 'touchend' ? [] : [{ clientX: 100, clientY: y }] });
+      vp().dispatchEvent(ev);
+    };
+    for (const how of ['wheel', 'touch', 'key']) {
+      vp().scrollTop = 200;
       play().click();
-      if (how === 'key') this.press('PageDown');
-      else vp().dispatchEvent(new Event(how, { bubbles: true }));
-      ok(!playing(), how + ' stops it');
+      await wait(150);
+      if (how === 'key') this.press('ArrowDown');
+      else if (how === 'wheel') vp().dispatchEvent(new Event('wheel', { bubbles: true }));
+      else { touchAt('touchstart', 400); touchAt('touchmove', 300); vp().scrollTop -= 100; }
+      ok(playing(), how + ' leaves it on');
+      const held = vp().scrollTop;
+      await wait(how === 'touch' ? 1200 : 300);
+      ok(Math.abs(vp().scrollTop - held) < 2, how + ' holds it while the reader drives', held + ' -> ' + vp().scrollTop);
+      if (how === 'touch') touchAt('touchend', 300);
+      await wait(1100);
+      ok(playing() && vp().scrollTop > held + 5, 'and it carries on from where ' + how + ' left it', held + ' -> ' + vp().scrollTop);
+      play().click();
     }
+    play().click();
+    this.press('h');
+    ok(!playing(), 'a key that does not move the page still stops it');
 
     // Jump mode: ~70% of the viewport every N seconds.
     q('.nv-as-mode').click();
@@ -1370,8 +1388,21 @@ const T = {
     await wait(100);
     const ch0 = window.NovelReader.state().chapterIndex;
     vp().scrollTop = vp().scrollHeight - vp().clientHeight - 300;
+    // Track every frame: the page must only ever move forward. The next
+    // chapter's arrival used to resize .nv-measure, and the resize settle
+    // snapped the reader back to the start of the anchored line.
+    let rewound = 0, lastTop = vp().scrollTop, watching = true;
+    const watch = () => {
+      if (!watching) return;
+      if (vp().scrollTop < lastTop - 0.5) rewound++;
+      lastTop = vp().scrollTop;
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
     play().click();
     await wait(2500);
+    watching = false;
+    ok(rewound === 0, 'the page never jumps back as the next chapter arrives', rewound + ' rewinds');
     ok(playing(), 'endless mode keeps running past a chapter boundary');
     ok(window.NovelReader.state().chapterIndex > ch0, 'and the current chapter advances', ch0 + ' -> ' + window.NovelReader.state().chapterIndex);
     play().click();

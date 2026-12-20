@@ -1223,3 +1223,47 @@
   min-height: 40px;
 }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--sb-thumb-hover); }
+
+/* ── iPhone short viewport ────────────────────────────────────────────────────
+   iOS can leave the layout viewport shorter than the screen (the first
+   keyboard is the usual trigger), and every fixed bottom layer then floats
+   above the screen edge. platform.js measures the strip it lost against the
+   physical screen and publishes it as --vp-lost with html.vp-short; these
+   rules push every fixed full-screen layer and bottom-anchored bar down by
+   exactly that much. Each `bottom` is its normal value minus --vp-lost.
+   The html.vp-short prefix outranks the base rules wherever they are loaded.
+   A new position: fixed layer anchored to the bottom must be listed here. */
+html.vp-short #novel-screen,
+html.vp-short #novel-screen::after,
+html.vp-short #goals-screen,
+html.vp-short #import-screen,
+html.vp-short #settings-screen,
+html.vp-short #thoughts-screen,
+html.vp-short .ob-root,
+html.vp-short #app-splash,
+html.vp-short #cs-overlay,
+html.vp-short .set-scrim,
+html.vp-short .tho-scrim,
+html.vp-short #reader-footer,
+html.vp-short .set-focus-sheet,
+html.vp-short .tho-sheet {
+  bottom: calc(0px - var(--vp-lost, 0px));
+}
+html.vp-short #autoscroll-bar,
+html.vp-short #gl-pill,
+html.vp-short .tho-chip {
+  bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px) - var(--vp-lost, 0px));
+}
+html.vp-short .cat-toast,
+html.vp-short .gl-toast,
+html.vp-short .imp-restore,
+html.vp-short .tho-toast {
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px) - var(--vp-lost, 0px));
+}
+html.vp-short #size-notice,
+html.vp-short #order-notice {
+  bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px) - var(--vp-lost, 0px));
+}
+html.vp-short #size-notice:not(.hidden) ~ #order-notice {
+  bottom: calc(8rem + env(safe-area-inset-bottom, 0px) - var(--vp-lost, 0px));
+}

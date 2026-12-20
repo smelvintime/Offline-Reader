@@ -78,3 +78,6 @@ jobs:
           BASE="${{ github.event.pull_request.base.ref || 'main' }}"
           git fetch --no-tags origin "$BASE" || true
           node scripts/check-sw-cache.mjs "origin/$BASE"
+
+      - name: Bottom bars covered by the iPhone short-viewport guard
+        run: node scripts/check-viewport-guard.mjs

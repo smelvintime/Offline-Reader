@@ -683,7 +683,8 @@
     asFaster.setAttribute('aria-label', 'Faster');
     asPlay.setAttribute('aria-label', 'Start auto-scroll');
     asLabel.setAttribute('role', 'status');
-    asBar.append(asModeBtn, asDivider, asSlower, asPlay, asLabel, asFaster);
+    // The reading sits at the far end, after the controls that change it.
+    asBar.append(asModeBtn, asDivider, asSlower, asPlay, asFaster, asLabel);
     root.appendChild(asBar);
 
     // ── Scrim + settings sheet ────────────────────────────────────────────
@@ -1919,8 +1920,10 @@
       // same sentence twice, once for the img and once for the figcaption.
       img.alt = '';
       // A dead illustration should cost zero layout, not a broken-image glyph.
-      img.addEventListener('error', function () { fig.classList.add('nv-img-failed'); onImageSettled(); }, { once: true });
-      img.addEventListener('load', onImageSettled, { once: true });
+      // Settle first: a failed figure is display:none, and a hidden box has
+      // no position to tell whether it was above or below the reader.
+      img.addEventListener('error', function () { onImageSettled(fig); fig.classList.add('nv-img-failed'); }, { once: true });
+      img.addEventListener('load', function () { onImageSettled(fig); }, { once: true });
       img.src = window.proxyImageUrl ? window.proxyImageUrl(src) : src;
       fig.appendChild(img);
       if (b.alt) fig.appendChild(el('figcaption', null, b.alt));
@@ -1956,13 +1959,31 @@
 
   // Late-loading images repaginate paged mode and shift scroll modes. Coalesce
   // them into one re-layout so a chapter of twenty plates does not thrash.
+  //
+  // In the scroll modes a plate that settles below the reader's line moves
+  // nothing they can see, and restoring the anchor for it would snap the page
+  // back to the start of the anchored line (a visible hitch mid auto-scroll,
+  // where the next chapter's plates load just ahead of the reader). Only one
+  // that settles above the line needs the correction.
   let imgSettleTimer = 0;
+  let imgSettleAbove = false;
   let prefetchTimer = 0;
-  function onImageSettled() {
+  function onImageSettled(fig) {
     if (!state.open) return;
+    // A plate whose section was emptied or dropped before it finished has
+    // nothing left to move.
+    if (fig && !fig.isConnected) return;
+    if (state.mode === 'paged' || !fig) imgSettleAbove = true;
+    else {
+      const line = dom.viewport.getBoundingClientRect().top + stagePadTop();
+      if (fig.getBoundingClientRect().top < line) imgSettleAbove = true;
+    }
     clearTimeout(imgSettleTimer);
     imgSettleTimer = setTimeout(function () {
       if (!state.open) return;
+      const above = imgSettleAbove;
+      imgSettleAbove = false;
+      if (!above) { updateChrome(); return; }
       const anchor = currentAnchor();
       layout();
       settleLayout(anchor);
@@ -3325,6 +3346,11 @@
   // animation pref all come along for free). What scrolls is dom.viewport.
   // Speed, style and interval persist in the app-level pref 'novel.autoscroll'.
   // Nothing here survives close(): stopAutoscroll() clears the frame and timer.
+  //
+  // The reader can scroll, swipe or turn pages by hand while it runs. That
+  // holds it rather than stopping it: holdAutoscroll() parks the loop while a
+  // finger or the mouse is dragging and while the page is still moving
+  // (momentum included), then it carries on from wherever the reader left it.
   // ─────────────────────────────────────────────────────────────────────────
 
   const AS_KEY = 'novel.autoscroll';
@@ -3333,6 +3359,7 @@
   const AS_DEFAULT_SPEED = 3;
   const AS_JUMP_MS = 250;
   const AS_END_PATIENCE_MS = 4000;  // endless: how long to wait for the next chapter
+  const AS_RESUME_MS = 700;         // quiet time after a manual scroll before it carries on
   let asBarOpen = false;
   let asRunning = false;
   let asScrollMode = 'smooth';
@@ -3345,6 +3372,9 @@
   let asJumping = false;
   let asJumpStartY = 0, asJumpTargetY = 0, asJumpStartT = 0;
   let asEndSince = 0;
+  let asHolding = false;            // the reader has the page; the loop is parked
+  let asGrabbed = false;            // …and a finger or button is still down
+  let asHoldUntil = 0;
 
   function readAutoscrollPref() {
     const s = appGet(AS_KEY, null);
@@ -3449,7 +3479,7 @@
   function setAutoscrollMode(m) {
     asScrollMode = m;
     saveAutoscroll();
-    if (asRunning) { stopAutoscrollLoops(); asLastT = 0; asJumping = false; kickAutoscroll(); }
+    if (asRunning) { stopAutoscrollLoops(); asLastT = 0; asJumping = false; asHolding = false; kickAutoscroll(); }
     syncAutoscrollUI();
   }
 
@@ -3458,7 +3488,7 @@
     else asSpeedIdx = clamp(asSpeedIdx + dir, 0, AS_SPEED_LEVELS.length - 1);
     saveAutoscroll();
     // A pending wait holds the old interval; replace it so the change shows.
-    if (asRunning && asTimed()) { stopAutoscrollLoops(); asJumping = false; asLastT = 0; kickAutoscroll(); }
+    if (asRunning && asTimed()) { stopAutoscrollLoops(); asJumping = false; asHolding = false; asLastT = 0; kickAutoscroll(); }
     syncAutoscrollUI();
   }
 
@@ -3476,6 +3506,7 @@
       return;
     }
     asRunning = true; asLastT = 0; asAcc = 0; asJumping = false; asEndSince = 0;
+    asHolding = false; asGrabbed = false;
     // Start unobstructed. Taps can show and hide the controls during playback.
     toggleChrome(true);
     kickAutoscroll();
@@ -3487,8 +3518,49 @@
     const was = asRunning;
     asRunning = false;
     asJumping = false;
+    asHolding = false;
+    asGrabbed = false;
     stopAutoscrollLoops();
     if (was) syncAutoscrollUI();
+  }
+
+  // The reader moved the page by hand. Park the loop (dropping the sub-pixel
+  // remainder, which is invisible under a moving page) and come back once
+  // nothing has moved for AS_RESUME_MS. `grab` means a finger or button is down:
+  // the hold then lasts until releaseAutoscroll(), however still it is.
+  function holdAutoscroll(grab) {
+    if (!asRunning) return;
+    if (grab) asGrabbed = true;
+    asHoldUntil = performance.now() + AS_RESUME_MS;
+    if (asHolding) return;
+    asHolding = true;
+    asJumping = false;
+    asEndSince = 0;
+    stopAutoscrollLoops();
+    waitToResume(AS_RESUME_MS);
+  }
+
+  function releaseAutoscroll() {
+    if (!asGrabbed) return;
+    asGrabbed = false;
+    if (asHolding) asHoldUntil = performance.now() + AS_RESUME_MS;
+  }
+
+  // A timer, not a frame loop: nothing needs drawing while the reader drives.
+  function waitToResume(ms) {
+    clearTimeout(asTimer);
+    asTimer = setTimeout(function () {
+      asTimer = 0;
+      if (!asRunning || !asHolding || !state.open) return;
+      const left = asHoldUntil - performance.now();
+      if (asGrabbed || left > 0) { waitToResume(asGrabbed ? AS_RESUME_MS : left); return; }
+      asHolding = false;
+      asLastT = 0;
+      asAcc = 0;
+      // Jump and paged mode restart their interval from here, so the first
+      // automatic move never lands straight after the reader's own.
+      kickAutoscroll();
+    }, Math.max(16, ms));
   }
 
   function kickAutoscroll() {
@@ -3516,14 +3588,14 @@
 
   function autoscrollStep(ts) {
     asRaf = 0;
-    if (!asRunning || !state.open || document.hidden) return;
+    if (!asRunning || asHolding || !state.open || document.hidden) return;
     if (window.NovelVoice && window.NovelVoice.isActive && window.NovelVoice.isActive()) { stopAutoscroll(); return; }
     const v = dom.viewport;
     if (!asLastT) asLastT = ts;
 
     if (asScrollMode === 'smooth') {
       // Avoid a catch-up jump after a long frame (e.g. chapter layout).
-      const dt = Math.min(ts - asLastT, 1000 / 30);
+      const dt = Math.min(ts - asLastT, 1000 / 20);
       asLastT = ts;
       asAcc += (AS_SPEED_LEVELS[asSpeedIdx] / 16.6) * dt;
 
@@ -3674,28 +3746,59 @@
     on(dom.asPlay, 'click', function () { asRunning ? stopAutoscroll() : startAutoscroll(); });
     on(dom.asFaster, 'click', function () { stepAutoscrollSpeed(1); });
     on(dom.asSlower, 'click', function () { stepAutoscrollSpeed(-1); });
-    on(dom.viewport, 'wheel', stopAutoscroll, { passive: true });
-    on(dom.zones, 'wheel', stopAutoscroll, { passive: true });
+    // Scrolling by hand while it runs holds it, and it carries on from the new
+    // place once the page settles. A tap is not a scroll: it only toggles the
+    // controls (see the click handlers above).
+    const wheelHold = function () { holdAutoscroll(false); };
+    on(dom.viewport, 'wheel', wheelHold, { passive: true });
+    on(dom.zones, 'wheel', wheelHold, { passive: true });
 
-    // Wait for a drag before taking over. A native touch pan may cancel
-    // the pointer stream before a movement reaches the threshold.
+    // Touch goes through touch events, not pointer events: a native pan
+    // cancels the pointer stream as soon as the browser takes it over, while
+    // touchmove and touchend keep coming for as long as the finger is down.
+    let touching = null;
+    on(dom.viewport, 'touchstart', function (e) {
+      const t = e.touches && e.touches[0];
+      touching = t ? { x: t.clientX, y: t.clientY, moved: false } : null;
+    }, { passive: true });
+    on(dom.viewport, 'touchmove', function (e) {
+      const t = e.touches && e.touches[0];
+      if (!touching || !t || !asRunning) return;
+      if (!touching.moved && Math.hypot(t.clientX - touching.x, t.clientY - touching.y) < SWIPE_SLOP) return;
+      touching.moved = true;
+      holdAutoscroll(true);
+    }, { passive: true });
+    const touchEnd = function (e) {
+      if (e.touches && e.touches.length) return;    // another finger is still down
+      touching = null;
+      releaseAutoscroll();
+    };
+    on(dom.viewport, 'touchend', touchEnd, { passive: true });
+    on(dom.viewport, 'touchcancel', touchEnd, { passive: true });
+
+    // Mouse and pen: a drag (the scrollbar, a text-drag) holds it the same way.
     let press = null;
     on(dom.viewport, 'pointerdown', function (e) {
       if (!asRunning) return;
       if (e.target.closest('button, a, input, select, textarea')) { stopAutoscroll(); return; }
+      if (e.pointerType === 'touch') return;
       press = { id: e.pointerId, x: e.clientX, y: e.clientY };
     }, { passive: true });
     on(dom.viewport, 'pointermove', function (e) {
       if (!press || e.pointerId !== press.id || !e.buttons) return;
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < SWIPE_SLOP) return;
       press = null;
-      stopAutoscroll();
+      holdAutoscroll(true);
     }, { passive: true });
-    on(dom.viewport, 'pointerup', function () { press = null; });
-    on(dom.viewport, 'pointercancel', function () {
+    const pressEnd = function (e) {
+      if (e.pointerType === 'touch') return;
       press = null;
-      stopAutoscroll();
-    });
+      releaseAutoscroll();
+    };
+    on(dom.viewport, 'pointerup', pressEnd);
+    on(dom.viewport, 'pointercancel', pressEnd);
+    // A scrollbar drag can end outside the viewport.
+    on(window, 'pointerup', pressEnd);
     on(document, 'visibilitychange', function () { if (document.hidden) stopAutoscroll(); });
 
     // Swipe / drag-to-turn.
@@ -3729,14 +3832,20 @@
     wired = false;
   }
 
+  const AS_NAV_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown',
+    ' ', 'Spacebar', 'Home', 'End'];
   function onKeyDown(e) {
     if (!state.open) return;
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (typeof e.key !== 'string') return;
-    // Any key is the reader taking over (Shift/Tab alone are not navigation).
-    if (asRunning && e.key !== 'Shift' && e.key !== 'Tab') stopAutoscroll();
+    // A key that moves the page holds auto-scroll, like scrolling by hand.
+    // Any other key is the reader taking over (Shift/Tab alone are neither).
+    if (asRunning && e.key !== 'Shift' && e.key !== 'Tab') {
+      if (AS_NAV_KEYS.indexOf(e.key) !== -1) holdAutoscroll(false);
+      else stopAutoscroll();
+    }
 
     switch (e.key) {
       case 'Escape':
@@ -3811,6 +3920,9 @@
 
   function onScroll() {
     if (state.mode === 'paged') return;
+    // While the reader drives, every scroll (momentum included) is theirs:
+    // keep auto-scroll parked until the page has been still for a moment.
+    if (asHolding) asHoldUntil = performance.now() + AS_RESUME_MS;
     if (scrollRaf) return;
     scrollRaf = requestAnimationFrame(function () {
       scrollRaf = 0;
@@ -3845,12 +3957,21 @@
 
   let resizeTimer = 0;
   let lastSize = '';
+  function measureKey() {
+    return dom.measure.clientWidth + 'x' + (state.mode === 'paged' ? dom.measure.clientHeight : '');
+  }
   function onResize() {
     if (!state.open) return;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
       if (!state.open) return;
-      const size = dom.measure.clientWidth + 'x' + dom.measure.clientHeight;
+      // In the scroll modes .nv-measure is as tall as the text, so its height
+      // changes every time endless mode appends, collapses or refills a
+      // chapter. None of that reflows what the reader is looking at, and
+      // restoring the anchor for it snapped the page back to the start of the
+      // anchored line: the hitch auto-scroll showed at every chapter append.
+      // Only the width reflows prose there; paged mode needs both.
+      const size = measureKey();
       if (size === lastSize) return;
       lastSize = size;
       // The anchor recorded before the resize is the honest one: the geometry
@@ -3888,7 +4009,7 @@
     const dy = e.clientY - drag.y0;
     if (!drag.active) {
       if (Math.abs(dx) < SWIPE_SLOP || Math.abs(dx) <= Math.abs(dy)) return;
-      stopAutoscroll();
+      holdAutoscroll(true);
       drag.active = true;
       // Now that this is a drag, hold the pointer: the rest of it must reach us
       // even if it leaves the overlay or the window.
@@ -3915,6 +4036,7 @@
     drag = null;
     try { dom.zones.releasePointerCapture(e.pointerId); } catch (err) {}
     if (!d.active) return;
+    releaseAutoscroll();
 
     suppressClickUntil = Date.now() + 350;
     const dt = Math.max(1, (performance || Date).now() - d.t0);
@@ -4183,7 +4305,7 @@
 
       layout();
       dom.viewport.scrollTop = 0;
-      lastSize = dom.measure.clientWidth + 'x' + dom.measure.clientHeight;
+      lastSize = measureKey();
 
       // Establish the top-of-chapter position and paint the chrome first, so a
       // reader with no stored progress sees a finished screen immediately.

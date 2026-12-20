@@ -1236,90 +1236,13 @@
     },
   };
 
-  // ── iPhone short-viewport guard ───────────────────────────────────────────
+  // ── iPhone Home Screen app flag ───────────────────────────────────────────
   //
-  // On iPhone, in the home-screen web app and in the native app's WKWebView,
-  // iOS sometimes leaves the layout viewport shorter than the screen: the first
-  // keyboard is the common trigger, but not the only one. innerHeight, 100dvh
-  // and `position: fixed; inset: 0` all follow the short viewport, so every
-  // bottom bar floats ~55 px above the screen edge with a dead band under it
-  // until the app is force-quit. Nothing in the page can make WebKit re-measure
-  // reliably (forcing a relayout was tried in PR 126 and the gap came back).
-  //
-  // So the layout stops trusting the viewport's bottom edge instead. On an
-  // iPhone running full screen, the app always fills the physical screen, and
-  // the screen's size is known. The difference is published as --vp-lost on
-  // <html> (with the class vp-short), and the fixed bottom layers in
-  // styles.css extend down by exactly that much. While a text field has focus
-  // the short height is the keyboard's doing and is left alone.
-  //
-  // Not on iPad (Split View and Stage Manager windows are legitimately smaller
-  // than the screen) and not in a Safari tab (its toolbars take real space).
-  const viewportGuard = (function () {
-    const ua = navigator.userAgent || '';
-    const iPhone = /iPhone|iPod/.test(ua);
-    const fullScreen = isNative || navigator.standalone === true
-      || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-    const root = document.documentElement;
-    let lost = 0;
-    if (!iPhone || !fullScreen) return function () { return 0; };
-
-    function editing() {
-      const a = document.activeElement;
-      if (!a || a === document.body) return false;
-      const tag = a.tagName;
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!a.isContentEditable;
-    }
-
-    // The screen's height in the current orientation. screen.width/height are
-    // portrait-fixed on iOS, so pick by which way the window is wider.
-    function screenHeight() {
-      const a = screen.width, b = screen.height;
-      if (!a || !b) return 0;
-      return window.innerWidth > window.innerHeight ? Math.min(a, b) : Math.max(a, b);
-    }
-
-    function measure() {
-      let next = 0;
-      if (!editing()) {
-        const gap = screenHeight() - window.innerHeight;
-        // A real loss is a strip, never most of the screen: anything bigger is
-        // a keyboard, a rotation in flight or a window we do not understand.
-        if (gap > 2 && gap <= 160) next = Math.round(gap);
-      }
-      if (next !== lost) {
-        lost = next;
-        if (lost) {
-          root.style.setProperty('--vp-lost', lost + 'px');
-          root.classList.add('vp-short');
-        } else {
-          root.style.removeProperty('--vp-lost');
-          root.classList.remove('vp-short');
-        }
-      }
-      return lost;
-    }
-
-    let timer = 0;
-    function soon() {
-      measure();
-      // Again once a keyboard or rotation animation has settled.
-      clearTimeout(timer);
-      timer = setTimeout(measure, 400);
-    }
-    window.addEventListener('resize', soon);
-    window.addEventListener('orientationchange', soon);
-    window.addEventListener('pageshow', soon);
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', soon);
-    document.addEventListener('focusin', soon, true);
-    document.addEventListener('focusout', soon, true);
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') soon();
-    });
-    measure();
-    domReady.then(soon);
-    return measure;
-  })();
+  // html.ios-standalone mirrors the (display-mode: standalone) rule in
+  // styles.css for iOS builds that report navigator.standalone but not the
+  // media feature. See the "Installed iPhone app" comment there for why the
+  // root must be sized in vh in that mode.
+  if (navigator.standalone === true) document.documentElement.classList.add('ios-standalone');
 
   // ── Public surface ────────────────────────────────────────────────────────
 
@@ -1369,8 +1292,6 @@
 
     fullscreen: fullscreen,
 
-    /** Re-measures the iPhone short-viewport gap (px, 0 when none); see above. */
-    viewportLost: viewportGuard,
 
     backup: {
       write: backupWrite,

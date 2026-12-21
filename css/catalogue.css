@@ -152,21 +152,49 @@
 }
 .cat-tabs-row .cat-tabs { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }
 
-/* Settings: pinned to the page's top-right corner (it scrolls with the page).
-   Centred on the first section's top row, which keeps clear of it. */
-#home-body { position: relative; }
-#home-body > #cat-settings-btn {
-  position: absolute;
-  z-index: 2;
-  top: calc(1.25rem + 0.45rem - 20px);   /* on the Continue reading label */
-  right: calc(var(--cat-pad-x) + env(safe-area-inset-right, 0px) - 8px);
-  margin: 0;
+/* ── Crown band ───────────────────────────────────────────────────────────── */
+
+/* The reader's chapter ornament across the top of the page between long
+   double rules that fade out toward the edges, like crown moulding. The two
+   halves are equal flex boxes so the ornament stays centred; settings sits at
+   the outer end of the right half. */
+.cat-crown {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 40px;
+  padding-top: 0.75rem;
+  margin-bottom: 1.5rem;
+  color: var(--cat-accent);
 }
-#home-body[data-first='series'] > #cat-settings-btn {
-  top: calc(1.25rem + 0.15rem + 17px - 20px); /* on the tab strip */
+.cat-crown-side {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
-#home-body > .cat-first > .home-section-label,
-#home-body > .cat-first > .cat-tabs-row { padding-right: 40px; }
+.cat-crown-rule {
+  flex: 1 1 auto;
+  height: 4px;
+  border-top: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  opacity: 0.35;
+}
+.cat-crown-side--left .cat-crown-rule {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 60%);
+  mask-image: linear-gradient(to right, transparent, #000 60%);
+}
+.cat-crown-side--right .cat-crown-rule {
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 60%);
+  mask-image: linear-gradient(to left, transparent, #000 60%);
+}
+/* The gear closes the right half; its icon lines up with the page gutter. */
+.cat-crown-side--right .home-settings-btn { margin-right: -8px; }
+.cat-crown-orn { flex: 0 0 auto; opacity: 0.85; }
+@media (max-width: 30rem) {
+  .cat-crown-orn { width: 140px; height: auto; }
+}
 
 .cat-tabs {
   display: flex;

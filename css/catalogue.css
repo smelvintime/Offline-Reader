@@ -154,14 +154,14 @@
 
 /* ── Crown band ───────────────────────────────────────────────────────────── */
 
-/* The reader's chapter ornament across the top of the page between long
-   double rules that fade out toward the edges, like crown moulding. The two
-   halves are equal flex boxes so the ornament stays centred; settings sits at
-   the outer end of the right half. */
+/* Five diamonds at the centre, a tapered gold stroke either side fading out
+   toward the edge (catalogue.js buildCrown draws them). The two halves are
+   equal flex boxes so the diamonds stay centred; settings sits at the outer
+   end of the right half. */
 .cat-crown {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
   min-height: 40px;
   padding-top: 0.75rem;
   margin-bottom: 1.5rem;
@@ -174,27 +174,11 @@
   align-items: center;
   gap: 0.5rem;
 }
-.cat-crown-rule {
-  flex: 1 1 auto;
-  height: 4px;
-  border-top: 1px solid currentColor;
-  border-bottom: 1px solid currentColor;
-  opacity: 0.35;
-}
-.cat-crown-side--left .cat-crown-rule {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 60%);
-  mask-image: linear-gradient(to right, transparent, #000 60%);
-}
-.cat-crown-side--right .cat-crown-rule {
-  -webkit-mask-image: linear-gradient(to left, transparent, #000 60%);
-  mask-image: linear-gradient(to left, transparent, #000 60%);
-}
+.cat-crown-stroke { flex: 1 1 auto; min-width: 0; display: block; }
+.cat-crown-stroke--mirror { transform: scaleX(-1); }
 /* The gear closes the right half; its icon lines up with the page gutter. */
 .cat-crown-side--right .home-settings-btn { margin-right: -8px; }
-.cat-crown-orn { flex: 0 0 auto; opacity: 0.85; }
-@media (max-width: 30rem) {
-  .cat-crown-orn { width: 140px; height: auto; }
-}
+.cat-crown-orn { flex: 0 0 auto; }
 
 .cat-tabs {
   display: flex;

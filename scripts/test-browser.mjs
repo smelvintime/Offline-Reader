@@ -45,13 +45,13 @@ async function checkLayout(page, suite, viewport) {
       if (typeof window.showScreen === 'function') window.showScreen('home-screen');
       else document.getElementById('home-screen').style.display = 'flex';
       const shell = document.getElementById('home-body').getBoundingClientRect();
-      const header = document.getElementById('home-header-inner').getBoundingClientRect();
+      const header = document.getElementById('cat-tabs-row').getBoundingClientRect();
       const rows = [
         { name: 'catalogue has no horizontal overflow', pass: document.documentElement.scrollWidth <= window.innerWidth + 1,
           detail: `${document.documentElement.scrollWidth}px in ${window.innerWidth}px` },
         { name: 'catalogue body stays inside the viewport', pass: shell.left >= -1 && shell.right <= window.innerWidth + 1,
           detail: `${shell.left.toFixed(1)}..${shell.right.toFixed(1)}` },
-        { name: 'catalogue header stays reachable', pass: header.left >= -1 && header.right <= window.innerWidth + 1 && header.top >= -1,
+        { name: 'catalogue tab row stays reachable', pass: header.left >= -1 && header.right <= window.innerWidth + 1 && header.top >= -1,
           detail: `${header.left.toFixed(1)}..${header.right.toFixed(1)}` },
       ];
       if (desktop) rows.push({

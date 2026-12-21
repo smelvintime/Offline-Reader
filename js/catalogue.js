@@ -182,6 +182,8 @@
     sortA:  '<line x1="4" y1="6" x2="8" y2="6"/><line x1="4" y1="12" x2="12" y2="12"/><line x1="4" y1="18" x2="16" y2="18"/>',
     chev:   '<polyline points="9 18 15 12 9 6"/>',
     target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+    x:      '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
     gear:   '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   };
 
@@ -724,7 +726,6 @@
     dom.homeState     = document.getElementById('home-state');
     dom.seriesSection = document.getElementById('series-section');
     dom.seriesGrid    = document.getElementById('series-grid');
-    dom.homeSearch    = document.getElementById('home-search');
     dom.seriesBody    = document.getElementById('series-body');
     dom.seriesHero    = document.getElementById('series-hero');
     dom.heroInfo      = document.getElementById('series-hero-info');
@@ -747,14 +748,14 @@
     domReady = true;
 
     // First placement of the five registry sections (§2.12). After this the
-    // fixed frame is #home-state → #cat-tabs → the sections in pref order.
+    // fixed frame is #home-state → the sections in pref order. The tab strip
+    // travels inside #series-section, since it only ever filtered the grid.
     applySectionOrder();
   }
 
   // ── Section registry placement (PLAN7 §2.12) ─────────────────────────────
-  // The customizable sections, by registry id. #cat-tabs stays fixed
-  // above everything customizable because the tab bar filters the whole
-  // home, not just the grid. #series-section is index.html-native: they are MOVED into position
+  // The customizable sections, by registry id. #series-section (which now
+  // carries the tab strip at its head) is index.html-native: they are MOVED into position
   // (appendChild re-parents), never rebuilt — #series-section's internals
   // (toolbar, grid, chunking, empty state) travel with it as a sealed unit.
 
@@ -827,8 +828,33 @@
       bar.appendChild(b);
     });
 
+    // The tab strip heads the series section, where the "All Series" label
+    // used to be: there is no top bar any more, so Continue reading leads the
+    // page. Settings rides at the end of this row, outside the scrolling
+    // strip so it never scrolls away. Same guard as every optional module:
+    // no window.AppSettings, no button.
+    const row = el('div', 'cat-tabs-row');
+    row.id = 'cat-tabs-row';
+    row.appendChild(bar);
+
+    let settingsBtn = null;
+    if (window.AppSettings && typeof window.AppSettings.openScreen === 'function') {
+      settingsBtn = el('button', 'home-settings-btn');
+      settingsBtn.id = 'cat-settings-btn';
+      settingsBtn.type = 'button';
+      settingsBtn.setAttribute('aria-label', 'App settings');
+      settingsBtn.title = 'Settings';
+      settingsBtn.appendChild(icon('gear', 20));
+      settingsBtn.addEventListener('click', function () {
+        if (window.AppSettings && typeof window.AppSettings.openScreen === 'function') window.AppSettings.openScreen();
+      });
+      row.appendChild(settingsBtn);
+    }
+
     dom.tabs = bar;
-    dom.homeBody.insertBefore(bar, dom.homeState ? dom.homeState.nextSibling : dom.homeBody.firstChild);
+    dom.tabsRow = row;
+    dom.settingsBtn = settingsBtn;
+    if (dom.seriesSection) dom.seriesSection.insertBefore(row, dom.seriesSection.firstChild);
 
     if (dom.seriesSection) {
       dom.seriesSection.setAttribute('role', 'tabpanel');
@@ -910,22 +936,7 @@
       });
     }
 
-    // Settings, the same guarded pattern (PLAN7 §2.1): no window.AppSettings,
-    // no button. It lives in the top-right corner of the home header, not in
-    // this toolbar, so it is reachable without scrolling to the grid.
-    let settingsBtn = null;
-    const headerInner = document.getElementById('home-header-inner');
-    if (headerInner && window.AppSettings && typeof window.AppSettings.openScreen === 'function') {
-      settingsBtn = el('button', 'home-settings-btn');
-      settingsBtn.id = 'cat-settings-btn';
-      settingsBtn.type = 'button';
-      settingsBtn.setAttribute('aria-label', 'App settings');
-      settingsBtn.title = 'Settings';
-      settingsBtn.appendChild(icon('gear', 20));
-      settingsBtn.addEventListener('click', function () {
-        if (window.AppSettings && typeof window.AppSettings.openScreen === 'function') window.AppSettings.openScreen();
-      });
-    }
+    const search = buildSearch();
 
     const group = el('div', 'cat-segmented');
     group.setAttribute('role', 'group');
@@ -951,21 +962,110 @@
     bar.appendChild(count);
     bar.appendChild(spacer);
     if (goalsBtn) bar.appendChild(goalsBtn);
-    if (settingsBtn) headerInner.appendChild(settingsBtn);
     bar.appendChild(addBtn);
+    bar.appendChild(search);
     bar.appendChild(group);
 
     dom.gridToolbar = bar;
     dom.count = count;
     dom.addBtn = addBtn;
     dom.goalsBtn = goalsBtn;
-    dom.settingsBtn = settingsBtn;
     dom.layoutGrid = gridBtn;
     dom.layoutList = listBtn;
 
-    // Slot it between the "All Series" label and the grid itself.
-    dom.sectionLabel = dom.seriesSection ? dom.seriesSection.querySelector('.home-section-label') : null;
+    // Slot it between the tab row and the grid itself.
     if (dom.seriesSection && dom.seriesGrid) dom.seriesSection.insertBefore(bar, dom.seriesGrid);
+  }
+
+  // Search lives in the toolbar as an icon button that opens into a text box
+  // sideways, so it costs one tap target until it is wanted. It stays open
+  // while it holds a query (the grid is filtered, and the box is what says
+  // so) and folds back up when it is left empty. The input keeps the
+  // #home-search id the wiring below listens on.
+  function buildSearch() {
+    const wrap = el('div', 'cat-search');
+    wrap.id = 'cat-search';
+
+    const toggle = el('button', 'cat-search-toggle');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-label', 'Search series');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-controls', 'home-search');
+    toggle.appendChild(icon('search', 16));
+
+    const input = el('input', 'cat-search-input');
+    input.id = 'home-search';
+    input.type = 'search';
+    input.placeholder = 'Search series…';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.tabIndex = -1;
+    input.setAttribute('aria-label', 'Search series');
+    input.setAttribute('enterkeyhint', 'search');
+
+    const clear = el('button', 'cat-search-clear');
+    clear.type = 'button';
+    clear.setAttribute('aria-label', 'Clear search');
+    clear.tabIndex = -1;
+    clear.appendChild(icon('x', 14));
+
+    function setOpen(open) {
+      wrap.classList.toggle('open', open);
+      if (dom.gridToolbar) dom.gridToolbar.classList.toggle('cat-toolbar--searching', open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      input.tabIndex = open ? 0 : -1;
+      clear.tabIndex = open ? 0 : -1;
+    }
+    function syncClear() { wrap.classList.toggle('has-text', !!input.value); }
+    function setQuery(v) {
+      input.value = v;
+      syncClear();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    toggle.addEventListener('click', function () {
+      if (!wrap.classList.contains('open')) {
+        setOpen(true);
+        input.focus();
+      } else if (!input.value) {
+        setOpen(false);
+      } else {
+        input.focus();
+      }
+    });
+    clear.addEventListener('click', function () {
+      setQuery('');
+      input.focus();
+    });
+    input.addEventListener('input', syncClear);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setQuery('');
+        setOpen(false);
+        toggle.focus();
+      } else if (e.key === 'Enter') {
+        input.blur(); // dismiss the phone keyboard; the filter is already live
+      }
+    });
+    // Fold up once focus leaves the whole control with nothing typed. The
+    // check waits a tick so a tap on the toggle or clear button (which
+    // blurs the input first) is not read as leaving.
+    wrap.addEventListener('focusout', function () {
+      setTimeout(function () {
+        if (!wrap.contains(document.activeElement) && !input.value.trim()) {
+          input.value = '';
+          syncClear();
+          setOpen(false);
+        }
+      }, 0);
+    });
+
+    wrap.appendChild(toggle);
+    wrap.appendChild(input);
+    wrap.appendChild(clear);
+    dom.homeSearch = input;
+    return wrap;
   }
 
   function buildEmptyState() {
@@ -1210,12 +1310,6 @@
     renderContinue();
 
     if (dom.seriesSection) dom.seriesSection.style.display = 'block';
-    if (dom.sectionLabel) {
-      dom.sectionLabel.textContent =
-        tab === 'library' ? 'My Library' :
-        tab === 'all'     ? 'All Series' :
-        (TABS.find(function (t) { return t.id === tab; }) || {}).label || 'Series';
-    }
     if (dom.addBtn) dom.addBtn.style.display = (tab === 'library') ? 'inline-flex' : 'none';
     // "series" is its own plural, so there is no singular/plural branch here.
     // The count is an aria-live region; when the grid is chunked it carries

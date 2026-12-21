@@ -680,67 +680,21 @@
     padding-bottom: 2rem;
   }
 
-  /* ── Site header ── */
-  #home-header {
+  /* ── Status-bar shield ──
+     There is no home top bar any more (Continue reading leads the page), but
+     the installed iPhone app draws under a translucent status bar, so cards
+     scrolling up would run behind the clock. This sticky strip is exactly the
+     top safe-area inset tall, painted in the page colour; it is zero height
+     wherever there is no inset, so desktop and Android see nothing. */
+  #home-screen::before {
+    content: '';
+    display: block;
+    flex: 0 0 auto;
     position: sticky;
     top: 0;
     z-index: 100;
-    /* Glass over blur derived from the theme bg — the --nv-chrome pattern
-       (novel.css). The literal stays first as the no-color-mix fallback and
-       is byte-identical to the mix over the :root --bg. */
-    background: rgba(10,10,10,0.88);
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
-    backdrop-filter: blur(24px) saturate(150%);
-    -webkit-backdrop-filter: blur(24px) saturate(150%);
-    border-bottom: 1px solid var(--border-soft, rgba(255,255,255,0.06));
-    /* Side insets: landscape notch support (importer.css is the model). */
-    padding: calc(env(safe-area-inset-top,0px) + 0.6rem)
-             calc(1rem + env(safe-area-inset-right, 0px))
-             0.6rem
-             calc(1rem + env(safe-area-inset-left, 0px));
-  }
-  #home-header-inner {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    max-width: 860px;
-    margin: 0 auto;
-    width: 100%;
-  }
-  #home-logo {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-  }
-
-  /* Search */
-  #home-search-wrap {
-    flex: 1;
-    position: relative;
-    min-width: 0;
-  }
-  #home-search {
-    width: 100%;
-    background: var(--surf-1, rgba(255,255,255,0.06));
-    border: 1px solid var(--border, rgba(255,255,255,0.1));
-    border-radius: 10px;
-    padding: 0.55rem 0.9rem 0.55rem 2.4rem;
-    color: var(--text);
-    font-size: 0.88rem;
-    outline: none;
-    transition: border-color 0.2s, background 0.2s;
-  }
-  #home-search:focus {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-  }
-  #home-search::placeholder { color: var(--muted); }
-  #home-search-icon {
-    position: absolute;
-    left: 0.7rem; top: 50%;
-    transform: translateY(-50%);
-    color: var(--muted);
-    pointer-events: none;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--bg);
   }
 
   /* ── Offline badge ── */

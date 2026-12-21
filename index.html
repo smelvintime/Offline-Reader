@@ -93,38 +93,12 @@
 
   <!-- ═══ ONLINE HOME SCREEN ═══ -->
   <div id="home-screen">
-    <header id="home-header">
-      <div id="home-header-inner">
-        <div id="home-logo">
-          <svg width="28" height="28" viewBox="0 0 512 512" style="fill: var(--accent, #8a6d1f)">
-            <path d="M256 112 L400 256 L256 400 L112 256 Z" opacity="0.8"/>
-            <path d="M256 144 L368 256 L256 368 L144 256 Z" style="fill: var(--bg, #faf3e3)"/>
-            <path d="M256 176 L336 256 L256 336 L176 256 Z"/>
-            <path d="M72 256 L104 288 L136 256 L104 224 Z" opacity="0.5"/>
-            <path d="M376 256 L408 288 L440 256 L408 224 Z" opacity="0.5"/>
-          </svg>
-        </div>
-        <div id="home-search-wrap">
-          <span id="home-search-icon">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          </span>
-          <input type="search" id="home-search" placeholder="Search series…" autocomplete="off" spellcheck="false">
-        </div>
-        <!-- Retired: online home is the only start screen. Kept for possible return.
-        <button id="go-offline-btn">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-          Offline Reader
-        </button>
-        -->
-      </div>
-    </header>
     <div id="home-body">
       <div id="home-state">
         <div class="spinner"></div>
         <div>Loading library…</div>
       </div>
       <div id="series-section" style="display:none">
-        <div class="home-section-label">All Series</div>
         <div id="series-grid"></div>
       </div>
       <div class="colophon">

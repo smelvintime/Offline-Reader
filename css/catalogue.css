@@ -76,7 +76,6 @@
 }
 
 #home-screen  { padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px)); }
-#home-header-inner,
 #home-body,
 #series-body { max-width: var(--cat-shell); }
 #series-body { padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px)); }
@@ -132,9 +131,8 @@
 
 /* ═══ HOME ════════════════════════════════════════════════════════════════ */
 
-/* ── Search & header (markup lives in index.html; the tap targets are ours) ─ */
+/* ── Header tap targets (markup lives in index.html) ──────────────────────── */
 
-#home-search { min-height: var(--cat-tap); }
 #go-offline-btn { min-height: var(--cat-tap); }
 #series-back-btn {
   min-width: var(--cat-tap);
@@ -143,6 +141,17 @@
 }
 
 /* ── Type tabs ────────────────────────────────────────────────────────────── */
+
+/* The strip heads the series section (where the "All Series" label was), with
+   settings pinned at the end of the row, outside the part that scrolls. */
+.cat-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+.cat-tabs-row .cat-tabs { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }
+.cat-tabs-row .home-settings-btn { margin-right: 0; }
 
 .cat-tabs {
   display: flex;
@@ -400,6 +409,86 @@
 }
 .cat-seg:active { background: var(--cat-surf); }
 .cat-seg.active { background: var(--cat-surf-2); color: var(--cat-text); }
+
+/* ── Expanding search (toolbar) ───────────────────────────────────────────── */
+
+/* Closed, it is one square button the size of a layout segment. Open, it grows
+   sideways into a text box; the width animates, everything else just follows
+   in the flex row. */
+.cat-search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: calc(var(--cat-tap) + 6px);
+  height: calc(var(--cat-tap) + 6px);
+  background: var(--cat-surf);
+  border: 1px solid var(--cat-border);
+  border-radius: var(--cat-r);
+  overflow: hidden;
+  transition: width 220ms var(--cat-ease), border-color var(--cat-dur), background var(--cat-dur);
+}
+.cat-search.open {
+  width: clamp(9rem, 40vw, 16rem);
+  border-color: var(--cat-accent-line);
+}
+.cat-search:focus-within { border-color: var(--cat-accent-line); }
+.cat-search-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--cat-tap) + 4px);
+  height: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--cat-text);
+  cursor: pointer;
+}
+.cat-search.open .cat-search-toggle { color: var(--cat-muted); }
+.cat-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0.25rem 0 0;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--cat-text);
+  /* 16px keeps iOS from zooming the page when the box takes focus. */
+  font-size: 16px;
+  opacity: 0;
+  transition: opacity 150ms var(--cat-ease);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.cat-search.open .cat-search-input { opacity: 1; }
+.cat-search-input::placeholder { color: var(--cat-muted); }
+.cat-search-input::-webkit-search-cancel-button { display: none; }
+#home-screen .cat-search-input:focus-visible { outline: none; }
+.cat-search-clear {
+  flex: 0 0 auto;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--cat-muted);
+  cursor: pointer;
+}
+.cat-search.open.has-text .cat-search-clear { display: inline-flex; }
+
+/* On a phone the open box takes the room the series count was using, so the
+   row stays one line: count · Goals · [search……] · layout. */
+@media (max-width: 47.99rem) {
+  .cat-toolbar--searching .cat-count,
+  .cat-toolbar--searching .cat-spacer { display: none; }
+  .cat-toolbar--searching .cat-search.open { width: auto; flex: 1 1 8rem; }
+}
 
 /* ── Series grid / list ───────────────────────────────────────────────────── */
 
@@ -1051,7 +1140,6 @@ svg#series-hero-cover-ph { aspect-ratio: 2 / 3; height: auto; }
   /* #home-body / #series-body take the wider --cat-pad-x through the
      safe-area calc in the Shell section — re-declaring them here would
      clobber the inset. */
-  #home-header { padding-left: var(--cat-pad-x); padding-right: var(--cat-pad-x); }
 
   #series-hero { gap: 1.75rem; }
 

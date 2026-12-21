@@ -2584,7 +2584,15 @@
       setTranslate(-state.page * pageStep(), false);
     } else {
       const want = dom.viewport.getBoundingClientRect().top + stagePadTop();
-      const delta = rect.top - want;
+      // At the very start of a chapter, line up the section itself rather than
+      // its first paragraph, so the chapter-head ornament above the prose sits
+      // inside the padded area and not under the status bar or Dynamic Island.
+      const entry = (state.mode === 'chapter' && anchor.blockIdx === 0 && !(anchor.charInBlock > 0))
+        ? entryFor(anchor.chapterId) : null;
+      const top = entry && entry.section && !entry.collapsed
+        ? Math.min(rect.top, entry.section.getBoundingClientRect().top)
+        : rect.top;
+      const delta = top - want;
       if (Math.abs(delta) > 0.5) {
         dom.viewport.scrollTop = clamp(
           dom.viewport.scrollTop + delta,

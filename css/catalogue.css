@@ -179,6 +179,7 @@
 /* The gear closes the right half; its icon lines up with the page gutter. */
 .cat-crown-side--right .home-settings-btn { margin-right: -8px; }
 .cat-crown-orn { flex: 0 0 auto; }
+.cat-crown-logo { flex: 0 0 auto; display: flex; margin-left: -4px; }
 
 .cat-tabs {
   display: flex;

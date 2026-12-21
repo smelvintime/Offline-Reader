@@ -818,6 +818,9 @@
   // Each is drawn for the right side in a 1000-wide box (inner end at x=0) and
   // stretched to fit; the left side is the same drawing mirrored.
   const CROWN_STYLE = 'r2';
+  // The app's diamond mark at the left end of the band, balancing the gear on
+  // the right. Off while it is being tried out.
+  const CROWN_LOGO = false;
   const SVG_NS = 'http://www.w3.org/2000/svg';
   let crownGradId = 0;
 
@@ -884,12 +887,34 @@
     return svg;
   }
 
+  // The diamond mark the old home header carried (same drawing as icon.svg).
+  function crownLogo() {
+    const wrap = el('span', 'cat-crown-logo');
+    wrap.setAttribute('aria-hidden', 'true');
+    const svg = svgNode('svg', { width: '28', height: '28', viewBox: '0 0 512 512' });
+    [
+      ['M256 112 L400 256 L256 400 L112 256 Z', 'currentColor', '0.8'],
+      ['M256 144 L368 256 L256 368 L144 256 Z', 'var(--bg, #faf3e3)', null],
+      ['M256 176 L336 256 L256 336 L176 256 Z', 'currentColor', null],
+      ['M72 256 L104 288 L136 256 L104 224 Z', 'currentColor', '0.5'],
+      ['M376 256 L408 288 L440 256 L408 224 Z', 'currentColor', '0.5'],
+    ].forEach(function (p) {
+      const node = svgNode('path', { d: p[0] });
+      node.style.fill = p[1];
+      if (p[2]) node.setAttribute('opacity', p[2]);
+      svg.appendChild(node);
+    });
+    wrap.appendChild(svg);
+    return wrap;
+  }
+
   function buildCrown() {
     const crown = el('div', 'cat-crown');
     crown.id = 'cat-crown';
     crown.dataset.style = CROWN_STYLE;
 
     const left = el('div', 'cat-crown-side cat-crown-side--left');
+    if (CROWN_LOGO) left.appendChild(crownLogo());
     left.appendChild(crownStroke(true));
 
     const right = el('div', 'cat-crown-side cat-crown-side--right');

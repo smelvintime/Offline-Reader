@@ -819,8 +819,8 @@
   // stretched to fit; the left side is the same drawing mirrored.
   const CROWN_STYLE = 'r2';
   // The app's diamond mark at the left end of the band, balancing the gear on
-  // the right. Off while it is being tried out.
-  const CROWN_LOGO = false;
+  // the right.
+  const CROWN_LOGO = true;
   const SVG_NS = 'http://www.w3.org/2000/svg';
   let crownGradId = 0;
 

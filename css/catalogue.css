@@ -151,7 +151,22 @@
   margin-bottom: 0.85rem;
 }
 .cat-tabs-row .cat-tabs { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }
-.cat-tabs-row .home-settings-btn { margin-right: 0; }
+
+/* Settings: pinned to the page's top-right corner (it scrolls with the page).
+   Centred on the first section's top row, which keeps clear of it. */
+#home-body { position: relative; }
+#home-body > #cat-settings-btn {
+  position: absolute;
+  z-index: 2;
+  top: calc(1.25rem + 0.45rem - 20px);   /* on the Continue reading label */
+  right: calc(var(--cat-pad-x) + env(safe-area-inset-right, 0px) - 8px);
+  margin: 0;
+}
+#home-body[data-first='series'] > #cat-settings-btn {
+  top: calc(1.25rem + 0.15rem + 17px - 20px); /* on the tab strip */
+}
+#home-body > .cat-first > .home-section-label,
+#home-body > .cat-first > .cat-tabs-row { padding-right: 40px; }
 
 .cat-tabs {
   display: flex;
@@ -174,8 +189,8 @@
 
 .cat-tab {
   flex: 0 0 auto;
-  min-height: var(--cat-tap);
-  padding: 0.5rem 0.9rem;
+  min-height: 34px;
+  padding: 0.3rem 0.8rem;
   background: var(--cat-surf-1);
   border: 1px solid transparent;
   border-radius: var(--cat-r);
@@ -1127,7 +1142,6 @@ svg#series-hero-cover-ph { aspect-ratio: 2 / 3; height: auto; }
    it is the only tap-target breakpoint in the file. */
 @media (min-width: 48rem) {
   :root { --cat-tap: 38px; --cat-card-min: 9.5rem; }
-  .cat-tab { min-height: 40px; }
   .cat-ch-dl { width: 46px; }
   .cat-del { width: 36px; height: 36px; }
   #series-grid.cat-layout-list { grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); }

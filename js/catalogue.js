@@ -799,10 +799,28 @@
     // is re-appended here to stay the final child whatever order the sections
     // take. Cheap and idempotent: appendChild on a node already last is a no-op
     // move, and the guard keeps it out of the common path entirely.
+    markFirstSection();
     const colophon = dom.homeBody.querySelector(':scope > .colophon');
     if (colophon && dom.homeBody.lastElementChild !== colophon) {
       dom.homeBody.appendChild(colophon);
     }
+  }
+
+  // The settings gear is pinned to the page's top-right corner, so whichever
+  // section is showing first leaves room for it on its top row. Tagged here
+  // because "first visible" depends on the layout pref and on whether there
+  // is anything to continue.
+  function markFirstSection() {
+    if (!dom.homeBody) return;
+    let first = null;
+    Array.prototype.forEach.call(dom.homeBody.children, function (n) {
+      n.classList.remove('cat-first');
+      if (first || n === dom.settingsBtn || n.id === 'home-state' || n.classList.contains('colophon')) return;
+      if (n.style.display === 'none') return;
+      first = n;
+    });
+    if (first) first.classList.add('cat-first');
+    dom.homeBody.dataset.first = first === dom.seriesSection ? 'series' : 'other';
   }
 
   function buildTabs() {
@@ -827,9 +845,9 @@
 
     // The tab strip heads the series section, where the "All Series" label
     // used to be: there is no top bar any more, so Continue reading leads the
-    // page. Settings rides at the end of this row, outside the scrolling
-    // strip so it never scrolls away. Same guard as every optional module:
-    // no window.AppSettings, no button.
+    // page. Settings sits in the page's top-right corner whatever section
+    // comes first (see markFirstSection). Same guard as every optional
+    // module: no window.AppSettings, no button.
     const row = el('div', 'cat-tabs-row');
     row.id = 'cat-tabs-row';
     row.appendChild(bar);
@@ -845,7 +863,7 @@
       settingsBtn.addEventListener('click', function () {
         if (window.AppSettings && typeof window.AppSettings.openScreen === 'function') window.AppSettings.openScreen();
       });
-      row.appendChild(settingsBtn);
+      dom.homeBody.insertBefore(settingsBtn, dom.homeBody.firstChild);
     }
 
     dom.tabs = bar;
@@ -1303,6 +1321,7 @@
     renderContinue();
 
     if (dom.seriesSection) dom.seriesSection.style.display = 'block';
+    markFirstSection();
     if (dom.addBtn) dom.addBtn.style.display = (tab === 'library') ? 'inline-flex' : 'none';
     // "series" is its own plural, so there is no singular/plural branch here.
     // The count is an aria-live region; when the grid is chunked it carries
@@ -1376,6 +1395,11 @@
   // ── Continue reading rail ────────────────────────────────────────────────
 
   function renderContinue() {
+    renderContinueRail();
+    markFirstSection();
+  }
+
+  function renderContinueRail() {
     if (!dom.continueRail) return;
     // Hidden via home.sections (§2.12): stay hidden and do no work — the
     // pref's show/hide must win over this function's own display writers.

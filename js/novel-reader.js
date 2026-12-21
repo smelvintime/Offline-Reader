@@ -197,9 +197,12 @@
   // transport stay lit over prose nobody asked them to cover. So on a desktop
   // the chrome puts itself away once the pointer has been still, and comes back
   // when the pointer goes looking for it at the top or the bottom of the
-  // window. Nothing here runs on a touch device, and every manual toggle — the
-  // middle zone, a click on the prose, `h` — keeps working exactly as it did.
+  // window. On a phone or tablet the chrome also puts itself away, after a
+  // slightly longer pause (a thumb is slower than a mouse to reach a button),
+  // and only a tap brings it back. Every manual toggle — the middle zone, a
+  // click on the prose, `h` — keeps working exactly as it did.
   const IMMERSIVE_IDLE_MS   = 2600; // pointer still this long → chrome away
+  const TOUCH_IDLE_MS       = 4000; // the same, on a touch device
   const IMMERSIVE_TOP_PX    = 96;   // reveal band below the top edge
   const IMMERSIVE_BOTTOM_PX = 168;  // …and above the bottom: footer + voice bar
 
@@ -508,7 +511,8 @@
   let fontToken = 0;              // guards out-of-order webfont settle passes
   let maxLoaded = MAX_LOADED_DEFAULT; // state.loaded cap — re-read once per open()
   let layoutCount = 0;            // diagnostics: how many layout() passes have run
-  let immersive = false;          // desktop auto-hide — re-read once per open()
+  let immersive = false;          // auto-hide on — re-read once per open()
+  let immersiveIdleMs = IMMERSIVE_IDLE_MS; // desktop or touch pause, per open()
   let immersiveTimer = 0;
   let immersiveAtEdge = false;    // pointer is in a reveal band right now
   let immersiveRaf = 0;
@@ -2753,13 +2757,22 @@
 
   // ── Immersive chrome on a desktop ────────────────────────────────────────
 
-  function readImmersive() {
+  // Every device auto-hides now; tuning() only decides how long the pause is.
+  function readImmersive() { return true; }
+
+  function readImmersiveIdleMs() {
     try {
-      if (window.Platform && typeof window.Platform.tuning === 'function') {
-        return !!window.Platform.tuning().desktop;
-      }
-    } catch (e) { /* tuning is advisory; without it nothing auto-hides */ }
-    return false;
+      if (window.Platform && typeof window.Platform.tuning === 'function'
+          && window.Platform.tuning().desktop) return IMMERSIVE_IDLE_MS;
+    } catch (e) { /* tuning is advisory; fall through to the touch pause */ }
+    return TOUCH_IDLE_MS;
+  }
+
+  // A finger on the chrome (a slider, a button, the progress bar) is someone
+  // using it: start the pause over so it does not slide away under them.
+  function onImmersiveDown() {
+    if (!immersive || !state.open || chromeHidden()) return;
+    armImmersive();
   }
 
   function cancelImmersive() { clearTimeout(immersiveTimer); immersiveTimer = 0; }
@@ -2774,7 +2787,7 @@
       // give up, so it goes away by itself the moment the claim is dropped.
       if (chromeClaimed()) { armImmersive(); return; }
       toggleChrome(true);
-    }, IMMERSIVE_IDLE_MS);
+    }, immersiveIdleMs);
   }
 
   // Who gets to keep the chrome up: a sheet that is open over it, keyboard
@@ -3815,6 +3828,7 @@
     // overlay, the prose and the chrome itself, whichever is under the pointer.
     on(dom.root, 'pointermove', onImmersiveMove, { passive: true });
     on(dom.root, 'pointerleave', onImmersiveLeave);
+    on(dom.root, 'pointerdown', onImmersiveDown, { passive: true });
 
     on(document, 'visibilitychange', function () { if (document.hidden) flushProgress(); });
     on(window, 'pagehide', function () { flushProgress(); });
@@ -4287,6 +4301,7 @@
       maxLoaded = readMaxLoadedChapters();
       // Same contract as the cap above: read once per session, never per frame.
       immersive = readImmersive();
+      immersiveIdleMs = readImmersiveIdleMs();
       immersiveAtEdge = false;
       stopAutoscroll();
       asBarOpen = false;

@@ -343,23 +343,20 @@
   // content is the worse failure), and `series` coerced always-on.
 
   // Sources and Latest updates are retired (offline reader: files only).
-  const SECTION_IDS = ['continue', 'goals', 'series'];
+  // Goals left this list when its strip moved into the toolbar's Goals button.
+  const SECTION_IDS = ['continue', 'series'];
   const SECTION_LABELS = {
     continue: 'Continue reading',
-    goals:    'Goals',
     series:   'All Series',
   };
 
-  // Which sections have their module present. continue/series are
-  // catalogue-native; goals is an optional module (§0.5) whose slot simply
-  // stays empty when the file is deleted.
+  // Both remaining sections are catalogue-native, so always present.
   function sectionInstalled(id) {
-    if (id === 'goals')   return !!window.Goals;
-    return true;
+    return SECTION_IDS.indexOf(id) !== -1;
   }
 
   function defaultSections() {
-    const order = ['continue', 'goals', 'series'];
+    const order = ['continue', 'series'];
     return order.map(function (id) { return { id: id, on: true }; });
   }
 

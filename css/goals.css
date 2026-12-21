@@ -589,61 +589,16 @@
   opacity: 1;
 }
 
-/* ── Home slot strip (contents of catalogue's #goals-home-slot) ───────────── */
+/* ── Home Goals button (catalogue's #cat-goals-btn, dressed by goals.js) ──── */
 
-#goals-home-slot .gl-home-strip {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: var(--gl-tap, 44px);
-  margin-bottom: 1.75rem;          /* the .cat-section rhythm */
-  padding: 0.6rem 0.75rem;
-  background: var(--surf, rgba(255, 255, 255, 0.08));
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
-  border-radius: 10px;
-  color: var(--text, #f0f0f0);
-  font-family: inherit;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-  -webkit-tap-highlight-color: transparent;
-  transition: background 150ms;
+#cat-goals-btn.gl-goals-btn { font-variant-numeric: tabular-nums; }
+#cat-goals-btn .gl-ring { flex-shrink: 0; }
+#cat-goals-btn .gl-ring-track { stroke: var(--border, rgba(255, 255, 255, 0.14)); }
+#cat-goals-btn .gl-ring-arc {
+  stroke: var(--accent, #d99a5b);
+  transition: stroke-dasharray 300ms ease;
 }
-#goals-home-slot .gl-home-strip:active { background: var(--surf-2, rgba(255, 255, 255, 0.12)); transform: scale(0.99); }
-#goals-home-slot .gl-home-main { flex: 1 1 auto; min-width: 0; }
-#goals-home-slot .gl-home-line {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.35rem;
-}
-#goals-home-slot .gl-home-mins { font-weight: 800; font-variant-numeric: tabular-nums; }
-#goals-home-slot .gl-home-streak {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--muted, #a0a0a0);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-#goals-home-slot .gl-home-strip[data-met='true'] .gl-home-mins { color: var(--ok, #34d399); }
-#goals-home-slot .gl-home-track {
-  height: 3px;
-  border-radius: 2px;
-  background: var(--surf, rgba(255, 255, 255, 0.08));
-  overflow: hidden;
-}
-#goals-home-slot .gl-home-bar {
-  height: 100%;
-  width: 0;
-  border-radius: 2px;
-  background: var(--accent, #6366f1);
-  transition: width 0.2s ease;
-}
-#goals-home-slot .gl-home-strip[data-met='true'] .gl-home-bar { background: var(--ok, #34d399); }
-#goals-home-slot .gl-home-chev { flex-shrink: 0; color: var(--muted, #a0a0a0); display: flex; }
+#cat-goals-btn[data-met='true'] .gl-ring-arc { stroke: var(--ok, #34d399); }
 
 /* ── Toast ────────────────────────────────────────────────────────────────── */
 
@@ -700,7 +655,6 @@
   #goals-screen .gl-toggle:hover,
   #goals-screen .gl-actions button:hover { background: var(--gl-surf-2); }
   #gl-pill .gl-pill-btn:hover { opacity: 1; }
-  #goals-home-slot .gl-home-strip:hover { background: var(--surf-2, rgba(255, 255, 255, 0.12)); }
 }
 
 /* ── Reduced motion ───────────────────────────────────────────────────────── */
@@ -708,7 +662,7 @@
 @media (prefers-reduced-motion: reduce) {
   #goals-screen *,
   #gl-pill,
-  #goals-home-slot .gl-home-strip,
+  #cat-goals-btn .gl-ring-arc,
   .gl-toast {
     transition-duration: 1ms !important;
     animation-duration: 1ms !important;

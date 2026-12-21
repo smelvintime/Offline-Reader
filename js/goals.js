@@ -369,7 +369,7 @@
 
   const ui = {};             // screen element handles
   const pillUi = {};         // pill element handles
-  let slotUi = null;         // home-slot strip handles
+  let slotUi = null;         // home Goals button handles
   let toastEl = null;
   let toastTimer = 0;
   let sheetOpen = false;
@@ -1883,45 +1883,84 @@
     lastFocus = null;
   }
 
-  // ── Home slot (contents goals-owned; the slot itself is catalogue's) ──────
+  // ── Home Goals button (catalogue builds it; goals dresses it) ─────────────
+  //
+  // Today's progress used to be a full-width strip on the home screen. It now
+  // rides inside the toolbar's Goals button: a small ring that fills toward
+  // the daily target, and "6/20" beside it. With tracking off the button
+  // keeps catalogue's own target icon and "Goals" label.
+
+  const RING_R = 14;
+  // Real user units, not pathLength: Safari has ignored pathLength on circles.
+  const RING_C = 2 * Math.PI * RING_R;
+
+  function buildRing() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('width', '18');
+    svg.setAttribute('height', '18');
+    svg.setAttribute('viewBox', '0 0 36 36');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'gl-ring');
+    const track = document.createElementNS(SVG_NS, 'circle');
+    track.setAttribute('class', 'gl-ring-track');
+    const arc = document.createElementNS(SVG_NS, 'circle');
+    arc.setAttribute('class', 'gl-ring-arc');
+    [track, arc].forEach(function (c) {
+      c.setAttribute('cx', '18'); c.setAttribute('cy', '18'); c.setAttribute('r', String(RING_R));
+      c.setAttribute('fill', 'none'); c.setAttribute('stroke-width', '5');
+    });
+    arc.setAttribute('stroke-linecap', 'round');
+    arc.setAttribute('transform', 'rotate(-90 18 18)');
+    arc.setAttribute('stroke-dasharray', '0 ' + RING_C.toFixed(2));
+    svg.appendChild(track);
+    svg.appendChild(arc);
+    return { svg: svg, arc: arc };
+  }
 
   function renderSlot() {
-    const slot = document.getElementById('goals-home-slot');
-    if (!slot) return; // catalogue builds it at boot; absent on test pages and old shells
+    const btn = document.getElementById('cat-goals-btn');
+    if (!btn) return; // catalogue builds it at first home render; absent on test pages
+    if (!slotUi || slotUi.root !== btn) {
+      // Keep catalogue's own children so tracking-off can put them back.
+      slotUi = { root: btn, original: Array.prototype.slice.call(btn.childNodes), dressed: false };
+    }
     if (!trackingOn()) {
-      if (slot.firstChild) { slot.textContent = ''; slotUi = null; }
+      if (slotUi.dressed) {
+        btn.textContent = '';
+        slotUi.original.forEach(function (n) { btn.appendChild(n); });
+        btn.setAttribute('aria-label', 'Reading goals');
+        btn.classList.remove('gl-goals-btn');
+        delete btn.dataset.met;
+        slotUi.dressed = false;
+      }
       return;
     }
-    if (!slotUi || !slot.contains(slotUi.root)) {
-      slot.textContent = '';
-      const strip = el('button', 'gl-home-strip');
-      strip.type = 'button';
-      strip.setAttribute('aria-label', 'Reading goals');
-      const main = el('div', 'gl-home-main');
-      const line = el('div', 'gl-home-line');
-      const mins = el('span', 'gl-home-mins', '');
-      const streak = el('span', 'gl-home-streak', '');
-      line.appendChild(mins);
-      line.appendChild(streak);
-      main.appendChild(line);
-      const track = el('div', 'gl-home-track');
-      const bar = el('div', 'gl-home-bar');
-      track.appendChild(bar);
-      main.appendChild(track);
-      strip.appendChild(main);
-      const chev = el('span', 'gl-home-chev');
-      chev.appendChild(svgIcon(ICONS.chevron, 16));
-      strip.appendChild(chev);
-      strip.addEventListener('click', function () { openScreen(); });
-      slot.appendChild(strip);
-      slotUi = { root: strip, mins: mins, streak: streak, bar: bar };
+    if (!slotUi.dressed) {
+      btn.textContent = '';
+      const ring = buildRing();
+      const label = el('span', 'gl-goals-label', '');
+      btn.appendChild(ring.svg);
+      btn.appendChild(label);
+      btn.classList.add('gl-goals-btn');
+      slotUi.arc = ring.arc;
+      slotUi.label = label;
+      slotUi.dressed = true;
     }
     const c = cfg();
     const minutes = Math.floor(day.data.seconds / 60);
-    setText(slotUi.mins, c.timeTarget > 0 ? minutes + ' of ' + c.timeTarget + ' min today' : minutes + ' min read today');
-    setText(slotUi.streak, agg.streak > 0 ? agg.streak + '-day streak' : 'No streak yet');
-    slotUi.bar.style.width = (c.timeTarget > 0 ? fmtPct(day.data.seconds, c.timeTarget * 60) : 0) + '%';
-    slotUi.root.dataset.met = String(c.timeTarget > 0 && day.data.seconds >= c.timeTarget * 60);
+    const hasTarget = c.timeTarget > 0;
+    const pct = hasTarget ? fmtPct(day.data.seconds, c.timeTarget * 60) : 0;
+    const met = hasTarget && day.data.seconds >= c.timeTarget * 60;
+    setText(slotUi.label, hasTarget ? minutes + '/' + c.timeTarget : minutes + ' min');
+    const filled = pct > 0 ? Math.max(pct, 4) / 100 * RING_C : 0;
+    slotUi.arc.setAttribute('stroke-dasharray', filled.toFixed(2) + ' ' + RING_C.toFixed(2));
+    // A zero-length dash still paints a dot under a round cap, so hide it.
+    slotUi.arc.style.visibility = filled > 0 ? '' : 'hidden';
+    btn.dataset.met = String(met);
+    const streakText = agg.streak > 0 ? ', ' + agg.streak + '-day streak' : '';
+    btn.setAttribute('aria-label', 'Reading goals: ' +
+      (hasTarget ? minutes + ' of ' + c.timeTarget + ' minutes today' : minutes + ' minutes read today') + streakText);
+    btn.title = hasTarget ? minutes + ' of ' + c.timeTarget + ' min today' : minutes + ' min read today';
   }
 
   function renderAll() {
@@ -2032,6 +2071,7 @@
     // series should stop showing stale numbers promptly).
     window.addEventListener('or:goals-changed', function () { renderSlot(); });
     window.addEventListener('or:library-changed', function () { renderSlot(); });
+    window.addEventListener('or:goals-button', function () { renderSlot(); });
 
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);

@@ -119,10 +119,12 @@
   // Sources (online catalogues) and Latest updates are retired: this is an
   // offline reader and series only arrive as files. A stored home.sections
   // that still names them is fine; unknown ids are dropped on read.
-  const SECTION_IDS = ['continue', 'goals', 'series'];
+  // Goals was a section too (a full-width strip); it now lives inside the
+  // toolbar's Goals button, so a stored entry for it is dropped like the rest.
+  const SECTION_IDS = ['continue', 'series'];
 
   function defaultSections() {
-    const order = ['continue', 'goals', 'series'];
+    const order = ['continue', 'series'];
     return order.map(function (id) { return { id: id, on: true }; });
   }
 
@@ -739,7 +741,6 @@
 
     buildTabs();
     buildContinue();
-    buildGoalsSlot();
     buildGridToolbar();
     buildEmptyState();
     buildSeriesExtras();
@@ -761,7 +762,6 @@
 
   function sectionNode(id) {
     if (id === 'continue') return dom.continueSection || null;
-    if (id === 'goals')    return dom.goalsSlot || null;
     if (id === 'series')   return dom.seriesSection || null;
     return null;
   }
@@ -776,13 +776,10 @@
       want.push(node);
       // Visibility: hidden sections are display:none at the root and their
       // render calls short-circuit (renderHome/renderContinue consult
-      // sectionVisible before doing any work). The goals slot has no other
-      // display writer, so this is also where it is re-shown; Continue owns
-      // its visible-state display in their render paths, and
-      // `series` is never hidden (`on` is coerced true on read).
-      if (entry.id === 'goals') {
-        node.style.display = entry.on ? '' : 'none';
-      } else if (!entry.on) {
+      // sectionVisible before doing any work). Continue owns its
+      // visible-state display in its render path, and `series` is never
+      // hidden (`on` is coerced true on read).
+      if (!entry.on) {
         node.style.display = 'none';
       }
     });
@@ -892,16 +889,6 @@
     // Placement is applySectionOrder's job (§2.12) — built detached here.
   }
 
-  // A fixture, not a feature: goals owns everything INSIDE this slot (PLAN
-  // §5.2), so it ships empty and stays empty from here. With js/goals.js
-  // absent the home screen must render exactly as it did before the slot
-  // existed — an empty div costs no layout. Placed by applySectionOrder.
-  function buildGoalsSlot() {
-    const slot = el('div');
-    slot.id = 'goals-home-slot';
-    dom.goalsSlot = slot;
-  }
-
   function buildGridToolbar() {
     const bar = el('div', 'cat-toolbar');
     bar.id = 'cat-grid-toolbar';
@@ -975,6 +962,12 @@
 
     // Slot it between the tab row and the grid itself.
     if (dom.seriesSection && dom.seriesGrid) dom.seriesSection.insertBefore(bar, dom.seriesGrid);
+
+    // Goals draws today's progress inside its button; tell it the button exists
+    // (goals.js loads first, so its own boot render found nothing to dress).
+    if (goalsBtn) {
+      try { window.dispatchEvent(new CustomEvent('or:goals-button')); } catch (e) { /* best-effort */ }
+    }
   }
 
   // Search lives in the toolbar as an icon button that opens into a text box

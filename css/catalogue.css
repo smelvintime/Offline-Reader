@@ -179,6 +179,12 @@
 /* The gear closes the right half; its icon lines up with the page gutter. */
 .cat-crown-side--right .home-settings-btn { margin-right: -8px; }
 .cat-crown-orn { flex: 0 0 auto; }
+/* Phones drop the two outer dots so the strokes run longer and slimmer. */
+.cat-crown-orn--compact { display: none; }
+@media (max-width: 47.99rem) {
+  .cat-crown-orn--wide { display: none; }
+  .cat-crown-orn--compact { display: block; }
+}
 .cat-crown-logo {
   /* Mirrors the gear button exactly (40px box, 8px pulled into the gutter),
      so the left and right strokes come out the same length. */

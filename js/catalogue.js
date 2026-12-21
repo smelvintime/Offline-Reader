@@ -869,15 +869,18 @@
     return svg;
   }
 
-  // Five diamonds, stepping down in size and weight from the centre.
-  const CROWN_DIAMONDS = [[8, 2, 0.4], [29, 3.6, 0.65], [56, 8, 1], [83, 3.6, 0.65], [104, 2, 0.4]];
+  // Five diamonds stepping down in size and weight from the centre. Phones get
+  // the compact three (no outer dots), which leaves the strokes longer and
+  // slimmer; CSS shows one or the other (.cat-crown-orn--wide / --compact).
+  const CROWN_DIAMONDS_WIDE = [[8, 2, 0.4], [29, 3.6, 0.65], [56, 8, 1], [83, 3.6, 0.65], [104, 2, 0.4]];
+  const CROWN_DIAMONDS_COMPACT = [[8, 3.6, 0.65], [35, 8, 1], [62, 3.6, 0.65]];
 
-  function crownDiamonds() {
+  function crownDiamonds(list, width, variant) {
     const svg = svgNode('svg', {
-      'class': 'cat-crown-orn', width: '112', height: '18', viewBox: '0 0 112 18',
-      fill: 'currentColor', 'aria-hidden': 'true',
+      'class': 'cat-crown-orn cat-crown-orn--' + variant, width: String(width), height: '18',
+      viewBox: '0 0 ' + width + ' 18', fill: 'currentColor', 'aria-hidden': 'true',
     });
-    CROWN_DIAMONDS.forEach(function (dm) {
+    list.forEach(function (dm) {
       const x = dm[0], r = dm[1], y = 9;
       svg.appendChild(svgNode('path', {
         d: 'M' + x + ' ' + (y - r) + 'L' + (x + r) + ' ' + y + 'L' + x + ' ' + (y + r) + 'L' + (x - r) + ' ' + y + 'Z',
@@ -924,7 +927,8 @@
     right.appendChild(crownStroke(false));
 
     crown.appendChild(left);
-    crown.appendChild(crownDiamonds());
+    crown.appendChild(crownDiamonds(CROWN_DIAMONDS_WIDE, 112, 'wide'));
+    crown.appendChild(crownDiamonds(CROWN_DIAMONDS_COMPACT, 70, 'compact'));
     crown.appendChild(right);
 
     dom.crown = crown;

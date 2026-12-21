@@ -795,7 +795,7 @@ svg#series-hero-cover-ph { aspect-ratio: 2 / 3; height: auto; }
 /* ── Action row ───────────────────────────────────────────────────────────── */
 
 .cat-actions {
-  /* display is flipped between flex and none by populateRangeSelects(). */
+  /* display is flipped between flex and none by syncActions(). */
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 0.75rem;
@@ -828,48 +828,6 @@ svg#series-hero-cover-ph { aspect-ratio: 2 / 3; height: auto; }
   transform: none;
 }
 .cat-actions .cat-btn { min-height: 48px; }
-
-/* ── Range download panel ─────────────────────────────────────────────────── */
-
-.cat-range {
-  /* display is flipped between flex and none by the Download range button. */
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.7rem 0.75rem;
-  margin-bottom: 1rem;
-  background: var(--cat-surf-1);
-  border: 1px solid var(--cat-border);
-  border-radius: var(--cat-r-lg);
-}
-.cat-range-label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--cat-muted);
-}
-.cat-select {
-  min-height: var(--cat-tap);
-  max-width: 9rem;
-  padding: 0.5rem 0.6rem;
-  background: var(--cat-surf);
-  border: 1px solid var(--cat-border);
-  border-radius: var(--cat-r-sm);
-  color: var(--cat-text);
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-/* The option popover keeps a literal dark surface (UA styling of <option> is
-   unreliable), so its ink is pinned light rather than themed — legible under
-   every app theme, byte-identical under none. */
-.cat-select option { background: #16161a; color: #f0f0f0; }
-.cat-range-status {
-  flex: 1 0 100%;
-  font-size: 0.74rem;
-  color: var(--cat-muted);
-  font-variant-numeric: tabular-nums;
-}
-.cat-range-status:empty { display: none; }
 
 /* ── Chapter toolbar ──────────────────────────────────────────────────────── */
 
@@ -1105,7 +1063,6 @@ svg#series-hero-cover-ph { aspect-ratio: 2 / 3; height: auto; }
   .cat-toolbar--chapters,
   #series-chapter-list,
   #series-body .home-section-label { max-width: 62rem; }
-  .cat-range { max-width: 44rem; }
   .cat-empty { max-width: 44rem; margin-inline: auto; }
 }
 

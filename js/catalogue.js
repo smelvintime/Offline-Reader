@@ -33,7 +33,6 @@
   const TEXT_TYPES  = new Set(['lightnovel', 'webnovel']);
   const BLOCK_TYPES = new Set(['p', 'h2', 'h3', 'h4', 'hr', 'blockquote', 'pre', 'ul', 'ol', 'img', 'note']);
   const WPM = 250;                 // average adult prose reading speed
-  const MAX_RANGE_DOWNLOAD = 100;  // guard against a 3000-chapter "download all"
 
   // DOM is the scarcest resource on a phone. Chapter lists and card grids
   // render in chunks behind a "Show more" row instead of flooding thousands of
@@ -41,9 +40,8 @@
   // early (§9 budget: ≤250 rows, ≤200 cards before the seam).
   const CHAPTER_CHUNK = 250;
   const GRID_CHUNK    = 200;
-  // Resolver cache writes between steady-state prunes. Ordinary online reading
-  // is the biggest cache-growth path; waiting for a range download to prune
-  // would let it balloon unbounded.
+  // Resolver cache writes between steady-state prunes, so the chapter cache
+  // cannot balloon unbounded.
   const PRUNE_EVERY_WRITES = 25;
 
   let bundledSeries = [];   // from catalog.json (already migrated to v2 shape)
@@ -69,7 +67,6 @@
 
   let chapterRowLimit = CHAPTER_CHUNK; // rows before "Show more"; reset per series open
   let gridCardLimit   = GRID_CHUNK;   // cards before "Show more"; reset on tab/search change
-  let rangeSelectsFor = null;         // series id the range <option>s were built for (lazy)
 
   // ─────────────────────────────────────────────────────────────────────────
   // Small utilities
@@ -648,12 +645,10 @@
   window.resolveChapterContent = resolveChapterContent;
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Cache housekeeping (three triggers, one prune)
+  // Cache housekeeping (two triggers, one prune)
   //
-  // The chapter cache used to be pruned only after range downloads, but the
-  // most common growth path is ordinary online reading, which never touches
-  // range download. So the same prune now fires: once per boot at idle, after
-  // every 25 resolver cache writes (debounced), and after a range batch.
+  // The same prune fires once per boot at idle and after every 25 resolver
+  // cache writes (debounced).
   // ─────────────────────────────────────────────────────────────────────────
 
   let cacheWriteCount = 0;
@@ -692,8 +687,7 @@
   }
 
   // Steady-state trigger, counted at the resolver's putChapter site. The
-  // debounce means a burst of writes (a range download also lands here)
-  // schedules one prune after the dust settles, not one per threshold cross.
+  // debounce means a burst of writes schedules one prune after the dust settles, not one per threshold cross.
   function noteChapterCacheWrite() {
     cacheWriteCount++;
     if (cacheWriteCount < PRUNE_EVERY_WRITES) return;
@@ -1046,62 +1040,9 @@
     primary.type = 'button';
     dom.primaryBtn = primary;
 
-    const rangeBtn = el('button', 'cat-btn');
-    rangeBtn.id = 'cat-download-range';
-    rangeBtn.type = 'button';
-    rangeBtn.setAttribute('aria-expanded', 'false');
-    rangeBtn.appendChild(icon('down', 14));
-    rangeBtn.appendChild(el('span', null, 'Download range'));
-    rangeBtn.addEventListener('click', function () {
-      const open = dom.rangePanel.style.display === 'none';
-      // The 2×N <option>s exist only once someone actually asks for them.
-      if (open) buildRangeSelects();
-      dom.rangePanel.style.display = open ? 'flex' : 'none';
-      rangeBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
-
     actions.appendChild(primary);
-    actions.appendChild(rangeBtn);
     stats.parentNode.insertBefore(actions, stats.nextSibling);
     dom.actions = actions;
-    dom.rangeBtn = rangeBtn;
-
-    // Range panel: two selects and a go button.
-    const panel = el('div', 'cat-range');
-    panel.id = 'cat-range-panel';
-    panel.style.display = 'none';
-
-    const from = document.createElement('select');
-    from.id = 'cat-range-from';
-    from.className = 'cat-select';
-    from.setAttribute('aria-label', 'Download from chapter');
-
-    const to = document.createElement('select');
-    to.id = 'cat-range-to';
-    to.className = 'cat-select';
-    to.setAttribute('aria-label', 'Download to chapter');
-
-    const go = el('button', 'cat-btn cat-btn--accent', 'Download');
-    go.id = 'cat-range-go';
-    go.type = 'button';
-    go.addEventListener('click', downloadRange);
-
-    const status = el('span', 'cat-range-status');
-    status.id = 'cat-range-status';
-    status.setAttribute('aria-live', 'polite');
-
-    panel.appendChild(el('span', 'cat-range-label', 'From'));
-    panel.appendChild(from);
-    panel.appendChild(el('span', 'cat-range-label', 'to'));
-    panel.appendChild(to);
-    panel.appendChild(go);
-    panel.appendChild(status);
-
-    actions.parentNode.insertBefore(panel, actions.nextSibling);
-    dom.rangePanel = panel;
-    dom.rangeFrom = from;
-    dom.rangeTo = to;
-    dom.rangeStatus = status;
 
     // Chapter toolbar: jump box + sort direction.
     const chBar = el('div', 'cat-toolbar cat-toolbar--chapters');
@@ -1734,7 +1675,7 @@
 
     renderStats(series);
     renderPrimaryAction(series);
-    populateRangeSelects(series);
+    syncActions(series);
     renderChapterList();
 
     if (show) {
@@ -2029,67 +1970,10 @@
     }
   }
 
-  // Split in two on purpose: opening a series only RESETS the panel, it no
-  // longer builds it. A 3000-chapter series was paying for 6000 <option>
-  // nodes on every visit to its detail screen, when most visits never touch
-  // range download — the build now waits for the panel's first open.
-  function populateRangeSelects(s) {
-    if (!dom.rangeFrom) return;
-    rangeSelectsFor = null;
-    dom.rangeFrom.textContent = '';
-    dom.rangeTo.textContent = '';
-    dom.rangeStatus.textContent = '';
-    dom.rangePanel.style.display = 'none';
-    if (dom.rangeBtn) dom.rangeBtn.setAttribute('aria-expanded', 'false');
-    dom.actions.style.display = orderedChapters(s).length ? 'flex' : 'none';
-  }
-
-  function buildRangeSelects() {
-    const s = currentSeries;
-    if (!s || !dom.rangeFrom || rangeSelectsFor === s.id) return;
-    rangeSelectsFor = s.id;
-    const ordered = orderedChapters(s);
-    [dom.rangeFrom, dom.rangeTo].forEach(function (sel) {
-      sel.textContent = '';
-      ordered.forEach(function (c, i) {
-        const o = document.createElement('option');
-        o.value = String(i);
-        o.textContent = c.num != null ? 'Ch. ' + c.num : chapterName(c);
-        sel.appendChild(o);
-      });
-    });
-    dom.rangeFrom.value = '0';
-    dom.rangeTo.value = String(Math.min(ordered.length - 1, 9));
-  }
-
-  async function downloadRange() {
-    const s = currentSeries;
-    if (!s) return;
-    const ordered = orderedChapters(s);
-    let a = parseInt(dom.rangeFrom.value, 10) || 0;
-    let b = parseInt(dom.rangeTo.value, 10) || 0;
-    if (a > b) { const t = a; a = b; b = t; }
-    const slice = ordered.slice(a, b + 1).slice(0, MAX_RANGE_DOWNLOAD);
-    if (!slice.length) return;
-
-    const go = document.getElementById('cat-range-go');
-    if (go) go.disabled = true;
-    let done = 0, failed = 0;
-    for (const ch of slice) {
-      dom.rangeStatus.textContent = 'Saving ' + (done + failed + 1) + ' of ' + slice.length + '…';
-      if (cachedIds.has(ch.id)) { done++; continue; }
-      try { await resolveChapterContent(s, ch); cachedIds.add(ch.id); done++; }
-      catch (e) { failed++; }
-    }
-    dom.rangeStatus.textContent = failed
-      ? done + ' saved, ' + failed + ' failed'
-      : done + ' chapter' + (done === 1 ? '' : 's') + ' saved offline';
-    if (go) go.disabled = false;
-    renderStats(s);
-    renderChapterList();
-    // A batch just landed up to 100 rows in one go — settle the cache now
-    // rather than waiting for the next steady-state threshold.
-    runCachePrune();
+  // The action row holds the primary Read button; a series with no chapters
+  // has nothing to read, so the row goes.
+  function syncActions(s) {
+    if (dom.actions) dom.actions.style.display = orderedChapters(s).length ? 'flex' : 'none';
   }
 
   // ─────────────────────────────────────────────────────────────────────────

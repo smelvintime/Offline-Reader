@@ -1043,18 +1043,30 @@ const T = {
     window.NovelReader.close({ navigate: false });
 
     // ── Everything that is not a desktop ───────────────────────────────────
+    // Phones and tablets auto-hide too, after a longer pause (4 s).
     this.stubTuning(10, false);
     await this.open(1);
-    ok(window.NovelReader.state().immersive === false, 'a touch device is never immersive');
+    ok(window.NovelReader.state().immersive === true, 'a touch device auto-hides as well');
     await wait(IDLE);
-    ok(hidden() === false, 'and its chrome stays exactly where the reader left it');
+    ok(hidden() === false, 'but not on the desktop timing: still up after 2.9 s');
+    await wait(1500);
+    ok(hidden() === true, 'gone once the touch pause (4 s) has passed');
+    this.press('h');
+    ok(hidden() === false, 'a tap brings it back');
+    await wait(2500);
+    document.querySelector('#novel-screen .nv-footer')
+      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+    await wait(2500);
+    ok(hidden() === false, 'touching the chrome starts the pause over');
+    await wait(2000);
+    ok(hidden() === true, 'and it leaves once left alone');
     window.NovelReader.close({ navigate: false });
 
     this.unstubTuning();
     await this.open(1);
-    ok(window.NovelReader.state().immersive === false, 'with Platform absent, nothing auto-hides');
-    await wait(IDLE);
-    ok(hidden() === false, 'and the chrome stays up');
+    ok(window.NovelReader.state().immersive === true, 'with Platform absent it still auto-hides');
+    await wait(4400);
+    ok(hidden() === true, 'on the touch pause');
     window.NovelReader.close({ navigate: false });
     return out;
   },

@@ -419,6 +419,9 @@
   transition: background var(--cat-dur), border-color var(--cat-dur), transform 100ms var(--cat-ease);
 }
 .cat-btn svg { flex-shrink: 0; }
+/* In the toolbar, buttons match the outer height of the search box and the
+   layout toggle beside them (a tap target plus their 2px inset and border). */
+.cat-toolbar .cat-btn { min-height: calc(var(--cat-tap) + 6px); }
 .cat-btn:active { background: var(--cat-surf-2); transform: scale(0.97); }
 .cat-btn:disabled { opacity: 0.4; pointer-events: none; }
 .cat-btn--accent {

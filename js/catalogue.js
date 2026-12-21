@@ -817,7 +817,7 @@
   //   'r2' the same lens + blade, finer
   // Each is drawn for the right side in a 1000-wide box (inner end at x=0) and
   // stretched to fit; the left side is the same drawing mirrored.
-  const CROWN_STYLE = 'r2';
+  const CROWN_STYLE = 'q2';
   // The app's diamond mark at the left end of the band, balancing the gear on
   // the right.
   const CROWN_LOGO = true;

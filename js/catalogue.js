@@ -914,7 +914,10 @@
     crown.dataset.style = CROWN_STYLE;
 
     const left = el('div', 'cat-crown-side cat-crown-side--left');
-    if (CROWN_LOGO) left.appendChild(crownLogo());
+    // The left end always carries a cap the same size as the gear (the logo,
+    // or an empty box), so both strokes are the same length and the band is
+    // truly symmetrical, not just centred.
+    left.appendChild(CROWN_LOGO ? crownLogo() : el('span', 'cat-crown-logo'));
     left.appendChild(crownStroke(true));
 
     const right = el('div', 'cat-crown-side cat-crown-side--right');

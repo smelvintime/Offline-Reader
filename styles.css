@@ -471,36 +471,33 @@
     max-width: 400px;
   }
   .ch-bottom-nav-btn {
-    flex: 1;                  /* equal width columns guarantee diamond stays centred */
+    flex: 0 0 44px;           /* equal widths keep the ornament centred */
+    height: 44px;             /* tap target */
     background: none;
     border: none;
+    padding: 0;
     color: var(--muted);
     display: flex;
     align-items: center;
-    gap: 2rem;
-    padding: 0.9rem 1.5rem;   /* ~44 px tall tap target */
+    justify-content: center;
     cursor: pointer;
-    opacity: 0.7;
-    font-family: 'Courier New', monospace;
-    font-size: 0.9rem;
-    letter-spacing: 0.05em;
+    opacity: 0.85;
     user-select: none;
     -webkit-user-select: none;
     transition: opacity 0.15s;
   }
-  .ch-bottom-nav-btn:active { opacity: 0.35; }
-  .ch-bottom-nav-btn:disabled { opacity: 0.18; pointer-events: none; }
-  /* Prev: right-align so | sits at the inner edge; Next: left-align same way */
-  .ch-bottom-nav-btn:first-child { justify-content: flex-end;   padding-right: 0; }
-  .ch-bottom-nav-btn:last-child  { justify-content: flex-start; padding-left: 0; }
-  .ch-nav-sep { opacity: 0.45; }
+  .ch-bottom-nav-btn svg { display: block; }
+  .ch-bottom-nav-btn:active { opacity: 0.4; }
+  .ch-bottom-nav-btn:disabled { opacity: 0.2; pointer-events: none; }
   .ch-bottom-nav-center {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 0;
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 0 1rem; /* space between | separator and diamond */
+    padding: 0 0.25rem;
   }
+  .ch-bottom-nav-center svg { max-width: 100%; height: auto; }
 
   /* ── Notice banners — shared layout ── */
   /* Deliberately NOT re-pointed at the theme tokens (PLAN7 §2.9 deviation,

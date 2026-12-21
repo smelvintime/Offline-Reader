@@ -2126,37 +2126,72 @@
     entry.blockEls = [];
   }
 
-  // The offline reader's section ornament, rebuilt as DOM. Static and
-  // author-controlled — no catalogue data reaches these attributes.
-  const RULE_SHAPES = [
-    ['path',   { d: 'M90 0L98 8L90 16L82 8L90 0Z', opacity: '0.9' }],
-    ['circle', { cx: '60',  cy: '8', r: '2', opacity: '0.5' }],
-    ['circle', { cx: '120', cy: '8', r: '2', opacity: '0.5' }],
-    ['rect',   { x: '10',  y: '7', width: '30', height: '2', opacity: '0.45' }],
-    ['rect',   { x: '140', y: '7', width: '30', height: '2', opacity: '0.45' }],
-  ];
+  // The chapter ornament: one diamond between
+  // two lens-and-blade strokes that fade outward (the home page crown, drawn
+  // small). Rebuilt as DOM; static and author-controlled, no catalogue data
+  // reaches these attributes. Each copy gets its own gradient ids, since a
+  // url(#id) that resolves to a hidden copy paints nothing.
+  const SVG_NS = 'http://www.w3.org/2000/svg';   // also used by the auto-scroll icons
+  const ORN_W = 300;
+  let ornGradSeq = 0;
+
+  // A lens from x0 to x1, widest (half-height h) at xm, on centre line c.
+  function lensPath(x0, xm, x1, h, c) {
+    const q1 = (x0 + xm) / 2, q2 = (xm + x1) / 2, k = h * 0.62;
+    return 'M' + x0 + ' ' + c + ' Q' + q1 + ' ' + (c - k) + ' ' + xm + ' ' + (c - h) +
+      ' Q' + q2 + ' ' + (c - k) + ' ' + x1 + ' ' + c + ' Q' + q2 + ' ' + (c + k) + ' ' +
+      xm + ' ' + (c + h) + ' Q' + q1 + ' ' + (c + k) + ' ' + x0 + ' ' + c + 'Z';
+  }
+
+  function svgEl(tag, attrs) {
+    const n = document.createElementNS(SVG_NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
 
   function geometricRule() {
-    const NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('width', '180');
-    svg.setAttribute('height', '16');
-    svg.setAttribute('viewBox', '0 0 180 16');
-    svg.setAttribute('fill', 'currentColor');
-    svg.setAttribute('aria-hidden', 'true');
-    for (let i = 0; i < RULE_SHAPES.length; i++) {
-      const tag = RULE_SHAPES[i][0], attrs = RULE_SHAPES[i][1];
-      const node = document.createElementNS(NS, tag);
-      for (const k in attrs) node.setAttribute(k, attrs[k]);
-      svg.appendChild(node);
-    }
+    const svg = svgEl('svg', {
+      width: String(ORN_W), height: '16', viewBox: '0 0 ' + ORN_W + ' 16',
+      fill: 'currentColor', 'aria-hidden': 'true', 'class': 'nv-orn',
+    });
+    const defs = svgEl('defs', {});
+    svg.appendChild(defs);
+    // Right stroke runs 164..300 and fades outward; the left one mirrors it.
+    [[164, 300], [136, 0]].forEach(function (side) {
+      const a = side[0], z = side[1], d = z - a;
+      const id = 'nv-orn-g' + (ornGradSeq++);
+      const g = svgEl('linearGradient', { id: id, gradientUnits: 'userSpaceOnUse', x1: String(a), y1: '0', x2: String(z), y2: '0' });
+      [[0, 1], [0.45, 0.7], [1, 0]].forEach(function (st) {
+        g.appendChild(svgEl('stop', { offset: String(st[0]), 'stop-color': 'currentColor', 'stop-opacity': String(st[1]) }));
+      });
+      defs.appendChild(g);
+      const at = function (t) { return +(a + d * t).toFixed(1); };
+      // Lens then blade, tips overlapping a touch so they read as one stroke.
+      const lens = d > 0 ? lensPath(at(0), at(0.15), at(0.39), 2.6, 8) : lensPath(at(0.39), at(0.15), at(0), 2.6, 8);
+      const blade = d > 0 ? lensPath(at(0.37), at(0.56), at(1), 1.5, 8) : lensPath(at(1), at(0.56), at(0.37), 1.5, 8);
+      svg.appendChild(svgEl('path', { d: lens, fill: 'url(#' + id + ')' }));
+      svg.appendChild(svgEl('path', { d: blade, fill: 'url(#' + id + ')' }));
+    });
+    svg.appendChild(svgEl('path', { d: 'M150 1L157 8L150 15L143 8Z' }));
     return svg;
   }
 
-  // Matches the offline reader's bottom chapter nav —  < | ◆ | >  — rather than
-  // a pair of filled buttons. Same glyphs, same monospace, same equal-width
-  // columns (which is what keeps the diamond centred), but drawn from the novel
-  // reader's own tokens so it follows the sepia/light/black themes.
+  // A short, sharp arrowhead (a diamond with its back notched in); dir -1
+  // points left, 1 right.
+  function arrowhead(dir) {
+    const svg = svgEl('svg', {
+      width: '12', height: '16', viewBox: '0 0 12 16',
+      fill: 'currentColor', 'aria-hidden': 'true', 'class': 'nv-chnav-arrow',
+    });
+    svg.appendChild(svgEl('path', {
+      d: dir > 0 ? 'M1.5 0.5L11.5 8L1.5 15.5L5.5 8Z'
+                 : 'M10.5 0.5L0.5 8L10.5 15.5L6.5 8Z',
+    }));
+    return svg;
+  }
+
+  // The bottom chapter nav: arrowheads either side of the ornament,
+  // drawn from the novel reader's own tokens so it follows every theme.
   function chapterNav(entry, top) {
     const idx = chapterIndexOf(entry.chapter.id);
 
@@ -2173,12 +2208,12 @@
     nav.setAttribute('aria-label', 'Chapter navigation');
 
     const prev = el('button', 'nv-chnav-btn');
-    prev.append(el('span', null, '<'), el('span', 'nv-chnav-sep', '|'));
+    prev.appendChild(arrowhead(-1));
     const mid = el('div', 'nv-chnav-mid');
     mid.setAttribute('aria-hidden', 'true');
     mid.appendChild(geometricRule());
     const next = el('button', 'nv-chnav-btn');
-    next.append(el('span', 'nv-chnav-sep', '|'), el('span', null, '>'));
+    next.appendChild(arrowhead(1));
 
     prev.type = next.type = 'button';
     prev.setAttribute('aria-label', 'Previous chapter');
@@ -3411,7 +3446,6 @@
   // Paged mode only has the timed behaviour, whatever style was last chosen.
   function asTimed() { return state.mode === 'paged' || asScrollMode === 'jump'; }
 
-  const SVG_NS = 'http://www.w3.org/2000/svg';
   function asSvg(size, fill, parts) {
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('width', String(size)); svg.setAttribute('height', String(size));

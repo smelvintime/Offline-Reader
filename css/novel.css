@@ -448,13 +448,14 @@
 
 /* ── Chapter boundary affordances (chapter + infinite modes) ──────────────── */
 
-/* The offline reader's ornament — a diamond between two rules. Used at the head
-   of a chapter, where it is decoration rather than navigation. */
+/* The chapter ornament: one diamond between lens-and-blade strokes that
+   fade outward. Used at the head of a chapter, where it is decoration rather
+   than navigation. */
 .nv-rule {
   display: flex;
   justify-content: center;
   color: var(--nv-muted);
-  opacity: 0.75;
+  opacity: 0.8;
   text-indent: 0;
 }
 /* Padding, not margin: a top margin on the section's first child collapses
@@ -463,9 +464,9 @@
 .nv-rule-top { padding-top: 0.8em; margin: 0 0 2.2em; }
 .nv-rule svg { max-width: 100%; height: auto; }
 
-/* The offline reader's bottom chapter nav —  < | ◆ | >  — not a pair of filled
-   buttons. No fill, no border, muted until touched; the three equal-width
-   columns are what keep the diamond centred no matter how wide the column is. */
+/* The bottom chapter nav: an arrowhead, the ornament, an arrowhead.
+   No fill, no border, muted until touched. The arrow buttons are the same
+   width, so the ornament stays centred however wide the column is. */
 .nv-chnav {
   display: flex;
   align-items: center;
@@ -475,37 +476,35 @@
   text-indent: 0;
 }
 .nv-chnav-btn {
-  flex: 1;
+  flex: 0 0 44px;
+  height: 44px;                /* tap target */
   background: none;
   border: none;
+  padding: 0;
   color: var(--nv-muted);
   display: flex;
   align-items: center;
-  gap: 2rem;
-  padding: 0.9rem 1.5rem;      /* ~44 px tall tap target */
+  justify-content: center;
   cursor: pointer;
-  opacity: 0.7;
-  font-family: 'Courier New', monospace;
-  font-size: 0.9rem;
-  letter-spacing: 0.05em;
+  opacity: 0.85;
   user-select: none;
   -webkit-user-select: none;
   transition: opacity 0.15s;
 }
-.nv-chnav-btn:active { opacity: 0.35; }
-.nv-chnav-btn:disabled { opacity: 0.18; pointer-events: none; }
-/* Prev: right-align so | sits at the inner edge; Next: left-align the same way */
-.nv-chnav-btn:first-child { justify-content: flex-end;   padding-right: 0; }
-.nv-chnav-btn:last-child  { justify-content: flex-start; padding-left: 0; }
-.nv-chnav-sep { opacity: 0.45; }
+/* The `#novel-screen button { color: inherit }` reset outranks a bare class. */
+#novel-screen .nv-chnav-btn { color: var(--nv-muted); }
+.nv-chnav-btn:active { opacity: 0.4; }
+.nv-chnav-btn:disabled { opacity: 0.2; pointer-events: none; }
+.nv-chnav-arrow { display: block; }
 .nv-chnav-mid {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 0 1rem;             /* space between the | separators and the diamond */
+  padding: 0 0.25rem;
   color: var(--nv-muted);
-  opacity: 0.75;
+  opacity: 0.8;
 }
 .nv-chnav-mid svg { max-width: 100%; height: auto; }
 

@@ -119,10 +119,12 @@
   // Sources (online catalogues) and Latest updates are retired: this is an
   // offline reader and series only arrive as files. A stored home.sections
   // that still names them is fine; unknown ids are dropped on read.
-  const SECTION_IDS = ['continue', 'goals', 'series'];
+  // Goals was a section too (a full-width strip); it now lives inside the
+  // toolbar's Goals button, so a stored entry for it is dropped like the rest.
+  const SECTION_IDS = ['continue', 'series'];
 
   function defaultSections() {
-    const order = ['continue', 'goals', 'series'];
+    const order = ['continue', 'series'];
     return order.map(function (id) { return { id: id, on: true }; });
   }
 
@@ -182,6 +184,8 @@
     sortA:  '<line x1="4" y1="6" x2="8" y2="6"/><line x1="4" y1="12" x2="12" y2="12"/><line x1="4" y1="18" x2="16" y2="18"/>',
     chev:   '<polyline points="9 18 15 12 9 6"/>',
     target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+    x:      '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
     gear:   '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   };
 
@@ -724,7 +728,6 @@
     dom.homeState     = document.getElementById('home-state');
     dom.seriesSection = document.getElementById('series-section');
     dom.seriesGrid    = document.getElementById('series-grid');
-    dom.homeSearch    = document.getElementById('home-search');
     dom.seriesBody    = document.getElementById('series-body');
     dom.seriesHero    = document.getElementById('series-hero');
     dom.heroInfo      = document.getElementById('series-hero-info');
@@ -736,9 +739,9 @@
 
     if (!dom.homeBody) { console.error('[Catalogue] #home-body missing — index.html is out of date'); return; }
 
+    buildCrown();
     buildTabs();
     buildContinue();
-    buildGoalsSlot();
     buildGridToolbar();
     buildEmptyState();
     buildSeriesExtras();
@@ -747,20 +750,19 @@
     domReady = true;
 
     // First placement of the five registry sections (§2.12). After this the
-    // fixed frame is #home-state → #cat-tabs → the sections in pref order.
+    // fixed frame is #home-state → the sections in pref order. The tab strip
+    // travels inside #series-section, since it only ever filtered the grid.
     applySectionOrder();
   }
 
   // ── Section registry placement (PLAN7 §2.12) ─────────────────────────────
-  // The customizable sections, by registry id. #cat-tabs stays fixed
-  // above everything customizable because the tab bar filters the whole
-  // home, not just the grid. #series-section is index.html-native: they are MOVED into position
+  // The customizable sections, by registry id. #series-section (which now
+  // carries the tab strip at its head) is index.html-native: they are MOVED into position
   // (appendChild re-parents), never rebuilt — #series-section's internals
   // (toolbar, grid, chunking, empty state) travel with it as a sealed unit.
 
   function sectionNode(id) {
     if (id === 'continue') return dom.continueSection || null;
-    if (id === 'goals')    return dom.goalsSlot || null;
     if (id === 'series')   return dom.seriesSection || null;
     return null;
   }
@@ -775,13 +777,10 @@
       want.push(node);
       // Visibility: hidden sections are display:none at the root and their
       // render calls short-circuit (renderHome/renderContinue consult
-      // sectionVisible before doing any work). The goals slot has no other
-      // display writer, so this is also where it is re-shown; Continue owns
-      // its visible-state display in their render paths, and
-      // `series` is never hidden (`on` is coerced true on read).
-      if (entry.id === 'goals') {
-        node.style.display = entry.on ? '' : 'none';
-      } else if (!entry.on) {
+      // sectionVisible before doing any work). Continue owns its
+      // visible-state display in its render path, and `series` is never
+      // hidden (`on` is coerced true on read).
+      if (!entry.on) {
         node.style.display = 'none';
       }
     });
@@ -807,6 +806,138 @@
     }
   }
 
+  // The crown band, like crown moulding along a ceiling: five diamonds stepping
+  // down in size from the centre, flanked by a tapered gold stroke on each side
+  // that fades out toward the edge. Settings sits at the outer end of the right
+  // half; both halves are equal flex boxes so the diamonds stay dead centre.
+  //
+  // Finalist strokes, picked by CROWN_STYLE:
+  //   'q2' spindle: one stroke, pointed at both ends, widest near the diamonds
+  //   'r1' lens + blade: a short wide lens, then a long thin blade, tips meeting
+  //   'r2' the same lens + blade, finer
+  // Each is drawn for the right side in a 1000-wide box (inner end at x=0) and
+  // stretched to fit; the left side is the same drawing mirrored.
+  const CROWN_STYLE = 'r2';
+  // The app's diamond mark at the left end of the band, balancing the gear on
+  // the right.
+  const CROWN_LOGO = true;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  let crownGradId = 0;
+
+  // A lens from x0 to x1, widest (half-height h) at xm, on centre line c.
+  function crownLens(x0, xm, x1, h, c) {
+    const q1 = (x0 + xm) / 2, q2 = (xm + x1) / 2, k = h * 0.62;
+    return 'M' + x0 + ' ' + c +
+      ' Q' + q1 + ' ' + (c - k) + ' ' + xm + ' ' + (c - h) +
+      ' Q' + q2 + ' ' + (c - k) + ' ' + x1 + ' ' + c +
+      ' Q' + q2 + ' ' + (c + k) + ' ' + xm + ' ' + (c + h) +
+      ' Q' + q1 + ' ' + (c + k) + ' ' + x0 + ' ' + c + 'Z';
+  }
+
+  const CROWN_STROKES = {
+    q2: { h: 6,  paths: ['M0 3 Q120 0 300 0.4 L1000 3 L300 5.6 Q120 6 0 3Z'],
+          stops: [[0, 0.95], [0.55, 0.55], [1, 0]] },
+    r1: { h: 10, paths: [crownLens(0, 150, 380, 4.2, 5), crownLens(380, 560, 1000, 2.4, 5)],
+          stops: [[0, 1], [0.45, 0.7], [1, 0]] },
+    // The lens and blade overlap a little where their tips meet, so the join
+    // reads as one stroke rather than two shapes kissing at a point.
+    r2: { h: 10, paths: [crownLens(0, 150, 390, 3, 5), crownLens(370, 560, 1000, 1.7, 5)],
+          stops: [[0, 1], [0.45, 0.7], [1, 0]] },
+  };
+
+  function svgNode(tag, attrs) {
+    const n = document.createElementNS(SVG_NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+
+  function crownStroke(mirrored) {
+    const spec = CROWN_STROKES[CROWN_STYLE] || CROWN_STROKES.r2;
+    const id = 'cat-crown-grad-' + (crownGradId++);
+    const svg = svgNode('svg', {
+      'class': 'cat-crown-stroke' + (mirrored ? ' cat-crown-stroke--mirror' : ''),
+      viewBox: '0 0 1000 ' + spec.h, height: String(spec.h),
+      preserveAspectRatio: 'none', 'aria-hidden': 'true',
+    });
+    // One gradient across the whole drawing, so the lens and blade fade as one.
+    const grad = svgNode('linearGradient', { id: id, gradientUnits: 'userSpaceOnUse', x1: '0', y1: '0', x2: '1000', y2: '0' });
+    spec.stops.forEach(function (st) {
+      grad.appendChild(svgNode('stop', { offset: String(st[0]), 'stop-color': 'currentColor', 'stop-opacity': String(st[1]) }));
+    });
+    const defs = svgNode('defs', {});
+    defs.appendChild(grad);
+    svg.appendChild(defs);
+    spec.paths.forEach(function (d) { svg.appendChild(svgNode('path', { d: d, fill: 'url(#' + id + ')' })); });
+    return svg;
+  }
+
+  // Five diamonds stepping down in size and weight from the centre. Phones get
+  // the compact three (no outer dots), which leaves the strokes longer and
+  // slimmer; CSS shows one or the other (.cat-crown-orn--wide / --compact).
+  const CROWN_DIAMONDS_WIDE = [[8, 2, 0.4], [29, 3.6, 0.65], [56, 8, 1], [83, 3.6, 0.65], [104, 2, 0.4]];
+  const CROWN_DIAMONDS_COMPACT = [[8, 3.6, 0.65], [35, 8, 1], [62, 3.6, 0.65]];
+
+  function crownDiamonds(list, width, variant) {
+    const svg = svgNode('svg', {
+      'class': 'cat-crown-orn cat-crown-orn--' + variant, width: String(width), height: '18',
+      viewBox: '0 0 ' + width + ' 18', fill: 'currentColor', 'aria-hidden': 'true',
+    });
+    list.forEach(function (dm) {
+      const x = dm[0], r = dm[1], y = 9;
+      svg.appendChild(svgNode('path', {
+        d: 'M' + x + ' ' + (y - r) + 'L' + (x + r) + ' ' + y + 'L' + x + ' ' + (y + r) + 'L' + (x - r) + ' ' + y + 'Z',
+        opacity: String(dm[2]),
+      }));
+    });
+    return svg;
+  }
+
+  // The diamond mark the old home header carried (same drawing as icon.svg).
+  function crownLogo() {
+    const wrap = el('span', 'cat-crown-logo');
+    wrap.setAttribute('aria-hidden', 'true');
+    const svg = svgNode('svg', { width: '28', height: '28', viewBox: '0 0 512 512' });
+    [
+      ['M256 112 L400 256 L256 400 L112 256 Z', 'currentColor', '0.8'],
+      ['M256 144 L368 256 L256 368 L144 256 Z', 'var(--bg, #faf3e3)', null],
+      ['M256 176 L336 256 L256 336 L176 256 Z', 'currentColor', null],
+      ['M72 256 L104 288 L136 256 L104 224 Z', 'currentColor', '0.5'],
+      ['M376 256 L408 288 L440 256 L408 224 Z', 'currentColor', '0.5'],
+    ].forEach(function (p) {
+      const node = svgNode('path', { d: p[0] });
+      node.style.fill = p[1];
+      if (p[2]) node.setAttribute('opacity', p[2]);
+      svg.appendChild(node);
+    });
+    wrap.appendChild(svg);
+    return wrap;
+  }
+
+  function buildCrown() {
+    const crown = el('div', 'cat-crown');
+    crown.id = 'cat-crown';
+    crown.dataset.style = CROWN_STYLE;
+
+    const left = el('div', 'cat-crown-side cat-crown-side--left');
+    // The left end always carries a cap the same size as the gear (the logo,
+    // or an empty box), so both strokes are the same length and the band is
+    // truly symmetrical, not just centred.
+    left.appendChild(CROWN_LOGO ? crownLogo() : el('span', 'cat-crown-logo'));
+    left.appendChild(crownStroke(true));
+
+    const right = el('div', 'cat-crown-side cat-crown-side--right');
+    right.appendChild(crownStroke(false));
+
+    crown.appendChild(left);
+    crown.appendChild(crownDiamonds(CROWN_DIAMONDS_WIDE, 112, 'wide'));
+    crown.appendChild(crownDiamonds(CROWN_DIAMONDS_COMPACT, 70, 'compact'));
+    crown.appendChild(right);
+
+    dom.crown = crown;
+    dom.crownRight = right;
+    dom.homeBody.insertBefore(crown, dom.homeBody.firstChild);
+  }
+
   function buildTabs() {
     const bar = el('div', 'cat-tabs');
     bar.id = 'cat-tabs';
@@ -827,8 +958,33 @@
       bar.appendChild(b);
     });
 
+    // The tab strip heads the series section, where the "All Series" label
+    // used to be: there is no top bar any more, so Continue reading leads the
+    // page. Settings sits at the right end of the crown band at the top of
+    // the page (buildCrown). Same guard as every optional module: no
+    // window.AppSettings, no button.
+    const row = el('div', 'cat-tabs-row');
+    row.id = 'cat-tabs-row';
+    row.appendChild(bar);
+
+    let settingsBtn = null;
+    if (window.AppSettings && typeof window.AppSettings.openScreen === 'function') {
+      settingsBtn = el('button', 'home-settings-btn');
+      settingsBtn.id = 'cat-settings-btn';
+      settingsBtn.type = 'button';
+      settingsBtn.setAttribute('aria-label', 'App settings');
+      settingsBtn.title = 'Settings';
+      settingsBtn.appendChild(icon('gear', 20));
+      settingsBtn.addEventListener('click', function () {
+        if (window.AppSettings && typeof window.AppSettings.openScreen === 'function') window.AppSettings.openScreen();
+      });
+      if (dom.crownRight) dom.crownRight.appendChild(settingsBtn);
+    }
+
     dom.tabs = bar;
-    dom.homeBody.insertBefore(bar, dom.homeState ? dom.homeState.nextSibling : dom.homeBody.firstChild);
+    dom.tabsRow = row;
+    dom.settingsBtn = settingsBtn;
+    if (dom.seriesSection) dom.seriesSection.insertBefore(row, dom.seriesSection.firstChild);
 
     if (dom.seriesSection) {
       dom.seriesSection.setAttribute('role', 'tabpanel');
@@ -866,16 +1022,6 @@
     // Placement is applySectionOrder's job (§2.12) — built detached here.
   }
 
-  // A fixture, not a feature: goals owns everything INSIDE this slot (PLAN
-  // §5.2), so it ships empty and stays empty from here. With js/goals.js
-  // absent the home screen must render exactly as it did before the slot
-  // existed — an empty div costs no layout. Placed by applySectionOrder.
-  function buildGoalsSlot() {
-    const slot = el('div');
-    slot.id = 'goals-home-slot';
-    dom.goalsSlot = slot;
-  }
-
   function buildGridToolbar() {
     const bar = el('div', 'cat-toolbar');
     bar.id = 'cat-grid-toolbar';
@@ -910,22 +1056,7 @@
       });
     }
 
-    // Settings, the same guarded pattern (PLAN7 §2.1): no window.AppSettings,
-    // no button. It lives in the top-right corner of the home header, not in
-    // this toolbar, so it is reachable without scrolling to the grid.
-    let settingsBtn = null;
-    const headerInner = document.getElementById('home-header-inner');
-    if (headerInner && window.AppSettings && typeof window.AppSettings.openScreen === 'function') {
-      settingsBtn = el('button', 'home-settings-btn');
-      settingsBtn.id = 'cat-settings-btn';
-      settingsBtn.type = 'button';
-      settingsBtn.setAttribute('aria-label', 'App settings');
-      settingsBtn.title = 'Settings';
-      settingsBtn.appendChild(icon('gear', 20));
-      settingsBtn.addEventListener('click', function () {
-        if (window.AppSettings && typeof window.AppSettings.openScreen === 'function') window.AppSettings.openScreen();
-      });
-    }
+    const search = buildSearch();
 
     const group = el('div', 'cat-segmented');
     group.setAttribute('role', 'group');
@@ -951,21 +1082,116 @@
     bar.appendChild(count);
     bar.appendChild(spacer);
     if (goalsBtn) bar.appendChild(goalsBtn);
-    if (settingsBtn) headerInner.appendChild(settingsBtn);
     bar.appendChild(addBtn);
+    bar.appendChild(search);
     bar.appendChild(group);
 
     dom.gridToolbar = bar;
     dom.count = count;
     dom.addBtn = addBtn;
     dom.goalsBtn = goalsBtn;
-    dom.settingsBtn = settingsBtn;
     dom.layoutGrid = gridBtn;
     dom.layoutList = listBtn;
 
-    // Slot it between the "All Series" label and the grid itself.
-    dom.sectionLabel = dom.seriesSection ? dom.seriesSection.querySelector('.home-section-label') : null;
+    // Slot it between the tab row and the grid itself.
     if (dom.seriesSection && dom.seriesGrid) dom.seriesSection.insertBefore(bar, dom.seriesGrid);
+
+    // Goals draws today's progress inside its button; tell it the button exists
+    // (goals.js loads first, so its own boot render found nothing to dress).
+    if (goalsBtn) {
+      try { window.dispatchEvent(new CustomEvent('or:goals-button')); } catch (e) { /* best-effort */ }
+    }
+  }
+
+  // Search lives in the toolbar as an icon button that opens into a text box
+  // sideways, so it costs one tap target until it is wanted. It stays open
+  // while it holds a query (the grid is filtered, and the box is what says
+  // so) and folds back up when it is left empty. The input keeps the
+  // #home-search id the wiring below listens on.
+  function buildSearch() {
+    const wrap = el('div', 'cat-search');
+    wrap.id = 'cat-search';
+
+    const toggle = el('button', 'cat-search-toggle');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-label', 'Search series');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-controls', 'home-search');
+    toggle.appendChild(icon('search', 16));
+
+    const input = el('input', 'cat-search-input');
+    input.id = 'home-search';
+    input.type = 'search';
+    input.placeholder = 'Search series…';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.tabIndex = -1;
+    input.setAttribute('aria-label', 'Search series');
+    input.setAttribute('enterkeyhint', 'search');
+
+    const clear = el('button', 'cat-search-clear');
+    clear.type = 'button';
+    clear.setAttribute('aria-label', 'Clear search');
+    clear.tabIndex = -1;
+    clear.appendChild(icon('x', 14));
+
+    function setOpen(open) {
+      wrap.classList.toggle('open', open);
+      if (dom.gridToolbar) dom.gridToolbar.classList.toggle('cat-toolbar--searching', open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      input.tabIndex = open ? 0 : -1;
+      clear.tabIndex = open ? 0 : -1;
+    }
+    function syncClear() { wrap.classList.toggle('has-text', !!input.value); }
+    function setQuery(v) {
+      input.value = v;
+      syncClear();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    toggle.addEventListener('click', function () {
+      if (!wrap.classList.contains('open')) {
+        setOpen(true);
+        input.focus();
+      } else if (!input.value) {
+        setOpen(false);
+      } else {
+        input.focus();
+      }
+    });
+    clear.addEventListener('click', function () {
+      setQuery('');
+      input.focus();
+    });
+    input.addEventListener('input', syncClear);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setQuery('');
+        setOpen(false);
+        toggle.focus();
+      } else if (e.key === 'Enter') {
+        input.blur(); // dismiss the phone keyboard; the filter is already live
+      }
+    });
+    // Fold up once focus leaves the whole control with nothing typed. The
+    // check waits a tick so a tap on the toggle or clear button (which
+    // blurs the input first) is not read as leaving.
+    wrap.addEventListener('focusout', function () {
+      setTimeout(function () {
+        if (!wrap.contains(document.activeElement) && !input.value.trim()) {
+          input.value = '';
+          syncClear();
+          setOpen(false);
+        }
+      }, 0);
+    });
+
+    wrap.appendChild(toggle);
+    wrap.appendChild(input);
+    wrap.appendChild(clear);
+    dom.homeSearch = input;
+    return wrap;
   }
 
   function buildEmptyState() {
@@ -1210,12 +1436,6 @@
     renderContinue();
 
     if (dom.seriesSection) dom.seriesSection.style.display = 'block';
-    if (dom.sectionLabel) {
-      dom.sectionLabel.textContent =
-        tab === 'library' ? 'My Library' :
-        tab === 'all'     ? 'All Series' :
-        (TABS.find(function (t) { return t.id === tab; }) || {}).label || 'Series';
-    }
     if (dom.addBtn) dom.addBtn.style.display = (tab === 'library') ? 'inline-flex' : 'none';
     // "series" is its own plural, so there is no singular/plural branch here.
     // The count is an aria-live region; when the grid is chunked it carries

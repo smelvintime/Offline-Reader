@@ -811,13 +811,14 @@
   // that fades out toward the edge. Settings sits at the outer end of the right
   // half; both halves are equal flex boxes so the diamonds stay dead centre.
   //
-  // Three finalist strokes, picked by CROWN_STYLE:
+  // Finalist strokes, picked by CROWN_STYLE:
   //   'q2' spindle: one stroke, pointed at both ends, widest near the diamonds
   //   'r1' lens + blade: a short wide lens, then a long thin blade, tips meeting
   //   'r2' the same lens + blade, finer
+  //   'r3' R2 as one outline: the lens swells into the blade through a soft waist
   // Each is drawn for the right side in a 1000-wide box (inner end at x=0) and
   // stretched to fit; the left side is the same drawing mirrored.
-  const CROWN_STYLE = 'r2';
+  const CROWN_STYLE = 'r3';
   // The app's diamond mark at the left end of the band, balancing the gear on
   // the right.
   const CROWN_LOGO = true;
@@ -834,12 +835,35 @@
       ' Q' + q1 + ' ' + (c + k) + ' ' + x0 + ' ' + c + 'Z';
   }
 
+  // One closed outline whose half-height follows the [x, h] stations, eased
+  // between them (flat at each station), so swells and waists stay soft.
+  function crownSwell(stations, c) {
+    const top = [], bot = [];
+    for (let i = 0; i < stations.length - 1; i++) {
+      const a = stations[i], b = stations[i + 1];
+      for (let j = 0; j < 24; j++) {
+        const t = j / 24, e = (1 - Math.cos(Math.PI * t)) / 2;
+        const x = a[0] + (b[0] - a[0]) * t, h = a[1] + (b[1] - a[1]) * e;
+        top.push(x.toFixed(1) + ' ' + (c - h).toFixed(2));
+        bot.push(x.toFixed(1) + ' ' + (c + h).toFixed(2));
+      }
+    }
+    const end = stations[stations.length - 1];
+    top.push(end[0] + ' ' + (c - end[1]));
+    bot.push(end[0] + ' ' + (c + end[1]));
+    return 'M' + top.join(' L') + ' L' + bot.reverse().join(' L') + 'Z';
+  }
+
   const CROWN_STROKES = {
     q2: { h: 6,  paths: ['M0 3 Q120 0 300 0.4 L1000 3 L300 5.6 Q120 6 0 3Z'],
           stops: [[0, 0.95], [0.55, 0.55], [1, 0]] },
     r1: { h: 10, paths: [crownLens(0, 150, 380, 4.2, 5), crownLens(380, 560, 1000, 2.4, 5)],
           stops: [[0, 1], [0.45, 0.7], [1, 0]] },
     r2: { h: 10, paths: [crownLens(0, 150, 380, 3, 5), crownLens(380, 560, 1000, 1.7, 5)],
+          stops: [[0, 1], [0.45, 0.7], [1, 0]] },
+    // R2 refined: the lens and blade run together, swelling and easing in at a
+    // soft waist instead of pinching to a point where they meet.
+    r3: { h: 10, paths: [crownSwell([[0, 0], [150, 3], [380, 1.1], [560, 1.7], [1000, 0]], 5)],
           stops: [[0, 1], [0.45, 0.7], [1, 0]] },
   };
 

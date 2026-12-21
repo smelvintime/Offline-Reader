@@ -469,6 +469,8 @@
     align-items: center;
     width: 100%;
     max-width: 400px;
+    padding: 0 1.25rem;       /* keeps the arrows in from the screen edges */
+    box-sizing: border-box;
   }
   .ch-bottom-nav-btn {
     flex: 0 0 44px;           /* equal widths keep the ornament centred */
@@ -497,7 +499,11 @@
     align-items: center;
     padding: 0 0.25rem;
   }
-  .ch-bottom-nav-center svg { max-width: 100%; height: auto; }
+  .reader-orn { display: flex; align-items: center; width: 300px; max-width: 100%; }
+  .reader-orn-stroke { flex: 1 1 0; min-width: 0; display: block; }
+  .reader-orn-stroke--mirror { transform: scaleX(-1); }
+  .reader-orn-dia { flex: 0 0 auto; display: block; }
+  .ch-bottom-nav-center .reader-orn { width: 100%; }
 
   /* ── Notice banners — shared layout ── */
   /* Deliberately NOT re-pointed at the theme tokens (PLAN7 §2.9 deviation,

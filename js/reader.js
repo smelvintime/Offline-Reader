@@ -182,7 +182,7 @@ const SCROLL_WINDOW_THRESHOLD = 800;
 const SCROLL_WINDOW_SPAN = 2;
 let scrollWindowCenter = -1; // chapter idx the window is built around; -1 = windowing inactive
 
-// The chapter ornament: one diamond between
+// The chapter ornament: a diamond flanked by two small ones, between
 // two lens-and-blade strokes that fade outward (the home page crown, drawn
 // small). Same drawing as js/novel-reader.js. Each copy gets its own gradient
 // ids, since a url(#id) that resolves to a hidden copy paints nothing.
@@ -192,24 +192,27 @@ function ornamentLens(x0, xm, x1, h, c) {
   return `M${x0} ${c} Q${q1} ${c - k} ${xm} ${c - h} Q${q2} ${c - k} ${x1} ${c} ` +
     `Q${q2} ${c + k} ${xm} ${c + h} Q${q1} ${c + k} ${x0} ${c}Z`;
 }
-function geometricSvg() {
-  let defs = '', paths = '';
-  // Right stroke runs 164..300 and fades outward; the left one mirrors it.
-  for (const [a, z] of [[164, 300], [136, 0]]) {
-    const id = 'orn-g' + (ornamentSeq++), d = z - a;
-    const at = t => +(a + d * t).toFixed(1);
-    defs += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${a}" y1="0" x2="${z}" y2="0">` +
-      '<stop offset="0" stop-color="currentColor" stop-opacity="1"/>' +
-      '<stop offset="0.45" stop-color="currentColor" stop-opacity="0.7"/>' +
-      '<stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>';
+function ornamentStroke(mirrored) {
+  const id = 'orn-g' + (ornamentSeq++);
+  return `<svg class="reader-orn-stroke${mirrored ? ' reader-orn-stroke--mirror' : ''}" viewBox="0 0 1000 6" height="6" preserveAspectRatio="none" aria-hidden="true">` +
+    `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="0">` +
+    '<stop offset="0" stop-color="currentColor" stop-opacity="1"/>' +
+    '<stop offset="0.45" stop-color="currentColor" stop-opacity="0.7"/>' +
+    '<stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>' +
     // Lens then blade, tips overlapping a touch so they read as one stroke.
-    const lens  = d > 0 ? ornamentLens(at(0), at(0.15), at(0.39), 2.6, 8) : ornamentLens(at(0.39), at(0.15), at(0), 2.6, 8);
-    const blade = d > 0 ? ornamentLens(at(0.37), at(0.56), at(1), 1.5, 8) : ornamentLens(at(1), at(0.56), at(0.37), 1.5, 8);
-    paths += `<path d="${lens}" fill="url(#${id})"/><path d="${blade}" fill="url(#${id})"/>`;
-  }
-  return `<svg class="reader-orn" width="300" height="16" viewBox="0 0 300 16" fill="currentColor" aria-hidden="true">` +
-    `<defs>${defs}</defs>${paths}` +
-    '<path d="M150 1L157 8L150 15L143 8Z"/></svg>';
+    `<path d="${ornamentLens(0, 150, 390, 2.6, 3)}" fill="url(#${id})"/>` +
+    `<path d="${ornamentLens(370, 560, 1000, 1.5, 3)}" fill="url(#${id})"/></svg>`;
+}
+// The legs stretch and the diamonds never scale, so the ornament keeps its
+// proportions in a narrow nav row. The gap between each leg and the small
+// diamonds matches the gap between the diamonds themselves.
+function geometricSvg() {
+  return '<div class="reader-orn" aria-hidden="true">' + ornamentStroke(true) +
+    '<svg class="reader-orn-dia" width="70" height="16" viewBox="0 0 70 16" fill="currentColor" aria-hidden="true">' +
+    '<path d="M14 4.6L17.4 8L14 11.4L10.6 8Z" opacity="0.65"/>' +
+    '<path d="M35 1L42 8L35 15L28 8Z"/>' +
+    '<path d="M56 4.6L59.4 8L56 11.4L52.6 8Z" opacity="0.65"/></svg>' +
+    ornamentStroke(false) + '</div>';
 }
 
 // A short, sharp arrowhead (a diamond with its back notched in); dir -1

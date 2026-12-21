@@ -448,7 +448,7 @@
 
 /* ── Chapter boundary affordances (chapter + infinite modes) ──────────────── */
 
-/* The chapter ornament: one diamond between lens-and-blade strokes that
+/* The chapter ornament: a diamond flanked by two small ones, between lens-and-blade strokes that
    fade outward. Used at the head of a chapter, where it is decoration rather
    than navigation. */
 .nv-rule {
@@ -462,7 +462,10 @@
    through the section box, which would shift the top the progress maths
    measures from. */
 .nv-rule-top { padding-top: 0.8em; margin: 0 0 2.2em; }
-.nv-rule svg { max-width: 100%; height: auto; }
+.nv-orn { display: flex; align-items: center; width: 300px; max-width: 100%; }
+.nv-orn-stroke { flex: 1 1 0; min-width: 0; display: block; }
+.nv-orn-stroke--mirror { transform: scaleX(-1); }
+.nv-orn-dia { flex: 0 0 auto; display: block; }
 
 /* The bottom chapter nav: an arrowhead, the ornament, an arrowhead.
    No fill, no border, muted until touched. The arrow buttons are the same
@@ -473,6 +476,8 @@
   width: 100%;
   max-width: 400px;
   margin: 2.2em auto 0.5em;
+  padding: 0 1.25rem;          /* keeps the arrows in from the screen edges */
+  box-sizing: border-box;
   text-indent: 0;
 }
 .nv-chnav-btn {
@@ -506,7 +511,7 @@
   color: var(--nv-muted);
   opacity: 0.8;
 }
-.nv-chnav-mid svg { max-width: 100%; height: auto; }
+.nv-chnav-mid .nv-orn { width: 100%; }
 
 .nv-end {
   margin: 2.5em 0 1em;

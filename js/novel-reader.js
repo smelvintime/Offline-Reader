@@ -2126,13 +2126,12 @@
     entry.blockEls = [];
   }
 
-  // The chapter ornament: one diamond between
+  // The chapter ornament: a diamond flanked by two small ones, between
   // two lens-and-blade strokes that fade outward (the home page crown, drawn
   // small). Rebuilt as DOM; static and author-controlled, no catalogue data
   // reaches these attributes. Each copy gets its own gradient ids, since a
   // url(#id) that resolves to a hidden copy paints nothing.
   const SVG_NS = 'http://www.w3.org/2000/svg';   // also used by the auto-scroll icons
-  const ORN_W = 300;
   let ornGradSeq = 0;
 
   // A lens from x0 to x1, widest (half-height h) at xm, on centre line c.
@@ -2149,31 +2148,42 @@
     return n;
   }
 
-  function geometricRule() {
+  // One fading lens-and-blade stroke, drawn for the right side (inner end at
+  // x=0) and stretched to whatever width the flex row gives it.
+  function ornStroke(mirrored) {
     const svg = svgEl('svg', {
-      width: String(ORN_W), height: '16', viewBox: '0 0 ' + ORN_W + ' 16',
-      fill: 'currentColor', 'aria-hidden': 'true', 'class': 'nv-orn',
+      'class': 'nv-orn-stroke' + (mirrored ? ' nv-orn-stroke--mirror' : ''),
+      viewBox: '0 0 1000 6', height: '6', preserveAspectRatio: 'none', 'aria-hidden': 'true',
+    });
+    const id = 'nv-orn-g' + (ornGradSeq++);
+    const g = svgEl('linearGradient', { id: id, gradientUnits: 'userSpaceOnUse', x1: '0', y1: '0', x2: '1000', y2: '0' });
+    [[0, 1], [0.45, 0.7], [1, 0]].forEach(function (st) {
+      g.appendChild(svgEl('stop', { offset: String(st[0]), 'stop-color': 'currentColor', 'stop-opacity': String(st[1]) }));
     });
     const defs = svgEl('defs', {});
+    defs.appendChild(g);
     svg.appendChild(defs);
-    // Right stroke runs 164..300 and fades outward; the left one mirrors it.
-    [[164, 300], [136, 0]].forEach(function (side) {
-      const a = side[0], z = side[1], d = z - a;
-      const id = 'nv-orn-g' + (ornGradSeq++);
-      const g = svgEl('linearGradient', { id: id, gradientUnits: 'userSpaceOnUse', x1: String(a), y1: '0', x2: String(z), y2: '0' });
-      [[0, 1], [0.45, 0.7], [1, 0]].forEach(function (st) {
-        g.appendChild(svgEl('stop', { offset: String(st[0]), 'stop-color': 'currentColor', 'stop-opacity': String(st[1]) }));
-      });
-      defs.appendChild(g);
-      const at = function (t) { return +(a + d * t).toFixed(1); };
-      // Lens then blade, tips overlapping a touch so they read as one stroke.
-      const lens = d > 0 ? lensPath(at(0), at(0.15), at(0.39), 2.6, 8) : lensPath(at(0.39), at(0.15), at(0), 2.6, 8);
-      const blade = d > 0 ? lensPath(at(0.37), at(0.56), at(1), 1.5, 8) : lensPath(at(1), at(0.56), at(0.37), 1.5, 8);
-      svg.appendChild(svgEl('path', { d: lens, fill: 'url(#' + id + ')' }));
-      svg.appendChild(svgEl('path', { d: blade, fill: 'url(#' + id + ')' }));
-    });
-    svg.appendChild(svgEl('path', { d: 'M150 1L157 8L150 15L143 8Z' }));
+    // Lens then blade, tips overlapping a touch so they read as one stroke.
+    svg.appendChild(svgEl('path', { d: lensPath(0, 150, 390, 2.6, 3), fill: 'url(#' + id + ')' }));
+    svg.appendChild(svgEl('path', { d: lensPath(370, 560, 1000, 1.5, 3), fill: 'url(#' + id + ')' }));
     return svg;
+  }
+
+  // The legs stretch and the diamonds never scale, so the ornament keeps its
+  // proportions in a narrow nav row. The gap between each leg and the small
+  // diamonds matches the gap between the diamonds themselves.
+  function geometricRule() {
+    const wrap = el('div', 'nv-orn');
+    wrap.setAttribute('aria-hidden', 'true');
+    const dia = svgEl('svg', {
+      'class': 'nv-orn-dia', width: '70', height: '16', viewBox: '0 0 70 16',
+      fill: 'currentColor', 'aria-hidden': 'true',
+    });
+    dia.appendChild(svgEl('path', { d: 'M14 4.6L17.4 8L14 11.4L10.6 8Z', opacity: '0.65' }));
+    dia.appendChild(svgEl('path', { d: 'M35 1L42 8L35 15L28 8Z' }));
+    dia.appendChild(svgEl('path', { d: 'M56 4.6L59.4 8L56 11.4L52.6 8Z', opacity: '0.65' }));
+    wrap.append(ornStroke(true), dia, ornStroke(false));
+    return wrap;
   }
 
   // A short, sharp arrowhead (a diamond with its back notched in); dir -1

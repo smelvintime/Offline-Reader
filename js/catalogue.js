@@ -806,90 +806,16 @@
     }
   }
 
-  // The crown band, like crown moulding along a ceiling: five diamonds stepping
-  // down in size from the centre, flanked by a tapered gold stroke on each side
-  // that fades out toward the edge. Settings sits at the outer end of the right
-  // half; both halves are equal flex boxes so the diamonds stay dead centre.
-  //
-  // Finalist strokes, picked by CROWN_STYLE:
-  //   'q2' spindle: one stroke, pointed at both ends, widest near the diamonds
-  //   'r1' lens + blade: a short wide lens, then a long thin blade, tips meeting
-  //   'r2' the same lens + blade, finer
-  // Each is drawn for the right side in a 1000-wide box (inner end at x=0) and
-  // stretched to fit; the left side is the same drawing mirrored.
-  const CROWN_STYLE = 'q2';
-  // The app's diamond mark at the left end of the band, balancing the gear on
-  // the right.
-  const CROWN_LOGO = true;
+  // The band at the top of the home page: the app's diamond mark on the left,
+  // settings on the right. It used to carry a gold crown ornament between the
+  // two (diamonds and fading strokes); the home page dropped it. The reader
+  // keeps its own chapter ornament (novel-reader.js geometricRule).
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  let crownGradId = 0;
-
-  // A lens from x0 to x1, widest (half-height h) at xm, on centre line c.
-  function crownLens(x0, xm, x1, h, c) {
-    const q1 = (x0 + xm) / 2, q2 = (xm + x1) / 2, k = h * 0.62;
-    return 'M' + x0 + ' ' + c +
-      ' Q' + q1 + ' ' + (c - k) + ' ' + xm + ' ' + (c - h) +
-      ' Q' + q2 + ' ' + (c - k) + ' ' + x1 + ' ' + c +
-      ' Q' + q2 + ' ' + (c + k) + ' ' + xm + ' ' + (c + h) +
-      ' Q' + q1 + ' ' + (c + k) + ' ' + x0 + ' ' + c + 'Z';
-  }
-
-  const CROWN_STROKES = {
-    q2: { h: 6,  paths: ['M0 3 Q120 0 300 0.4 L1000 3 L300 5.6 Q120 6 0 3Z'],
-          stops: [[0, 0.95], [0.55, 0.55], [1, 0]] },
-    r1: { h: 10, paths: [crownLens(0, 150, 380, 4.2, 5), crownLens(380, 560, 1000, 2.4, 5)],
-          stops: [[0, 1], [0.45, 0.7], [1, 0]] },
-    // The lens and blade overlap a little where their tips meet, so the join
-    // reads as one stroke rather than two shapes kissing at a point.
-    r2: { h: 10, paths: [crownLens(0, 150, 390, 3, 5), crownLens(370, 560, 1000, 1.7, 5)],
-          stops: [[0, 1], [0.45, 0.7], [1, 0]] },
-  };
 
   function svgNode(tag, attrs) {
     const n = document.createElementNS(SVG_NS, tag);
     for (const k in attrs) n.setAttribute(k, attrs[k]);
     return n;
-  }
-
-  function crownStroke(mirrored) {
-    const spec = CROWN_STROKES[CROWN_STYLE] || CROWN_STROKES.r2;
-    const id = 'cat-crown-grad-' + (crownGradId++);
-    const svg = svgNode('svg', {
-      'class': 'cat-crown-stroke' + (mirrored ? ' cat-crown-stroke--mirror' : ''),
-      viewBox: '0 0 1000 ' + spec.h, height: String(spec.h),
-      preserveAspectRatio: 'none', 'aria-hidden': 'true',
-    });
-    // One gradient across the whole drawing, so the lens and blade fade as one.
-    const grad = svgNode('linearGradient', { id: id, gradientUnits: 'userSpaceOnUse', x1: '0', y1: '0', x2: '1000', y2: '0' });
-    spec.stops.forEach(function (st) {
-      grad.appendChild(svgNode('stop', { offset: String(st[0]), 'stop-color': 'currentColor', 'stop-opacity': String(st[1]) }));
-    });
-    const defs = svgNode('defs', {});
-    defs.appendChild(grad);
-    svg.appendChild(defs);
-    spec.paths.forEach(function (d) { svg.appendChild(svgNode('path', { d: d, fill: 'url(#' + id + ')' })); });
-    return svg;
-  }
-
-  // Five diamonds stepping down in size and weight from the centre. Phones get
-  // the compact three (no outer dots), which leaves the strokes longer and
-  // slimmer; CSS shows one or the other (.cat-crown-orn--wide / --compact).
-  const CROWN_DIAMONDS_WIDE = [[8, 2, 0.4], [29, 3.6, 0.65], [56, 8, 1], [83, 3.6, 0.65], [104, 2, 0.4]];
-  const CROWN_DIAMONDS_COMPACT = [[8, 3.6, 0.65], [35, 8, 1], [62, 3.6, 0.65]];
-
-  function crownDiamonds(list, width, variant) {
-    const svg = svgNode('svg', {
-      'class': 'cat-crown-orn cat-crown-orn--' + variant, width: String(width), height: '18',
-      viewBox: '0 0 ' + width + ' 18', fill: 'currentColor', 'aria-hidden': 'true',
-    });
-    list.forEach(function (dm) {
-      const x = dm[0], r = dm[1], y = 9;
-      svg.appendChild(svgNode('path', {
-        d: 'M' + x + ' ' + (y - r) + 'L' + (x + r) + ' ' + y + 'L' + x + ' ' + (y + r) + 'L' + (x - r) + ' ' + y + 'Z',
-        opacity: String(dm[2]),
-      }));
-    });
-    return svg;
   }
 
   // The diamond mark the old home header carried (same drawing as icon.svg).
@@ -916,21 +842,13 @@
   function buildCrown() {
     const crown = el('div', 'cat-crown');
     crown.id = 'cat-crown';
-    crown.dataset.style = CROWN_STYLE;
 
     const left = el('div', 'cat-crown-side cat-crown-side--left');
-    // The left end always carries a cap the same size as the gear (the logo,
-    // or an empty box), so both strokes are the same length and the band is
-    // truly symmetrical, not just centred.
-    left.appendChild(CROWN_LOGO ? crownLogo() : el('span', 'cat-crown-logo'));
-    left.appendChild(crownStroke(true));
+    left.appendChild(crownLogo());
 
     const right = el('div', 'cat-crown-side cat-crown-side--right');
-    right.appendChild(crownStroke(false));
 
     crown.appendChild(left);
-    crown.appendChild(crownDiamonds(CROWN_DIAMONDS_WIDE, 112, 'wide'));
-    crown.appendChild(crownDiamonds(CROWN_DIAMONDS_COMPACT, 70, 'compact'));
     crown.appendChild(right);
 
     dom.crown = crown;

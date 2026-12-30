@@ -630,11 +630,6 @@
 .nv-btn:active { background: var(--nv-surf-2); }
 .nv-btn:disabled { opacity: 0.15; pointer-events: none; }
 
-/* Home (PLAN7 §2.11-C): same .nv-btn chrome; the ::after pad lifts the 40px
-   visual to the 44px tap floor without moving its neighbours. */
-.nv-btn.nv-home { position: relative; }
-.nv-btn.nv-home::after { content: ''; position: absolute; inset: -2px; }
-
 /* Listen (§2.14): the header button wears the accent while narration is up,
    so a hidden bar (chrome toggled away) still shows the session exists. */
 .nv-btn.nv-listen-on { color: var(--nv-accent); }

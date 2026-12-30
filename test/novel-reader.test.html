@@ -41,7 +41,7 @@
   <button onclick="T.testThoughtsCta().then(T.report)">thoughts cta</button>
   <button onclick="T.testHideChapterTitles().then(T.report)">hide chapter titles</button>
   <button onclick="T.testThemeSides().then(T.report)">theme sides</button>
-  <button onclick="T.testHomeButton().then(T.report)">home button</button>
+  <button onclick="T.testHomeButton().then(T.report)">header back only</button>
   <button onclick="T.testDesktopImmersive().then(T.report)">desktop immersive</button>
   <button onclick="T.testPageAnimation().then(T.report)">page animation</button>
   <button onclick="T.testChapterPicker().then(T.report)">chapter picker</button>
@@ -939,7 +939,7 @@ const T = {
     return out;
   },
 
-  // ── Home header button (PLAN7 §2.11-C) ────────────────────────────────────
+  // ── Header's left end: back only (the Home button was dropped) ─────────
 
   async testHomeButton() {
     const out = { passed: 0, failed: 0, lines: [] };
@@ -949,20 +949,18 @@ const T = {
     };
     await this.reset();
     await this.open(1);
-    const home = document.querySelector('#novel-screen .nv-header [aria-label="Home"]');
-    ok(!!home, 'home button renders in the header');
-    ok(!!home && home.classList.contains('nv-btn') && home.classList.contains('nv-home'),
-       'home button carries the .nv-btn chrome + the 44px pad class');
-    ok(!!home && !!home.querySelector('svg path'), 'diamond glyph present');
-    const back = document.querySelector('#novel-screen .nv-header [aria-label="Close reader"]');
-    ok(!!back && back.nextElementSibling === home, 'home sits directly after the back chevron');
+    const header = document.querySelector('#novel-screen .nv-header');
+    ok(!header.querySelector('[aria-label="Home"], .nv-home'), 'no Home button in the header');
+    const back = header.querySelector('[aria-label="Close reader"]');
+    ok(!!back && header.firstElementChild === back, 'back chevron opens the header');
+    ok(!!back && !!back.nextElementSibling && back.nextElementSibling.classList.contains('nv-titles'),
+       'titles follow the back chevron directly', back && back.nextElementSibling && back.nextElementSibling.className);
 
-    // Move somewhere non-trivial so the flush has something to say.
+    // Back still leaves the book, with progress flushed.
     this.press('ArrowRight'); this.press('ArrowRight');
-    home.click();
-    ok(window.NovelReader.isOpen() === false, 'reader fully closed (api.isOpen() false)');
-    ok(window.__wentHome === 1, 'Catalogue.goHome called exactly once', window.__wentHome);
-    ok(window.__navigatedAway === 0, 'goBack NOT used for the home exit', window.__navigatedAway);
+    back.click();
+    ok(window.NovelReader.isOpen() === false, 'back closes the reader');
+    ok(window.__wentHome === 0, 'nothing calls Catalogue.goHome', window.__wentHome);
     await new Promise(r => setTimeout(r, 80));
     const p = await Store.getProgress(SERIES.id);
     ok(!!p && p.chapterId === 'c-0001' && p.pct > 0, 'progress flushed before leaving',

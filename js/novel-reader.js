@@ -596,11 +596,10 @@
 
     // ── Header ────────────────────────────────────────────────────────────
     const header = el('header', 'nv-header');
+    // Back is the only way out of the header. A separate Home button (PLAN7
+    // §2.11-C) sat beside it and was dropped: two exits side by side read as
+    // clutter, and back already leads out of the book.
     const back = iconBtn('Close reader', 'back');
-    // Home is one tap from anywhere in the book (PLAN7 §2.11-C). Same .nv-btn
-    // chrome; the ::after pad in novel.css lifts the hit area to 44px.
-    const homeBtn = iconBtn('Home', 'home');
-    homeBtn.classList.add('nv-home');
     const titles = el('div', 'nv-titles');
     const title = el('span', 'nv-title');
     const subtitle = el('span', 'nv-subtitle');
@@ -623,7 +622,7 @@
       fsBtn.setAttribute('aria-pressed', 'false');
       fsBtn.addEventListener('click', function () { fullscreenApi().toggle(); });
     }
-    header.append(back, homeBtn, titles);
+    header.append(back, titles);
     if (listenBtn) header.appendChild(listenBtn);
     if (fsBtn) header.appendChild(fsBtn);
     header.appendChild(settingsBtn);
@@ -719,7 +718,7 @@
       lift: lift,
       root, viewport, stage, measure, doc,
       zones, zPrev, zMid, zNext,
-      header, back, homeBtn, title, subtitle, listenBtn, fsBtn, settingsBtn,
+      header, back, title, subtitle, listenBtn, fsBtn, settingsBtn,
       footer, prevCh, nextCh, statusBtn: status, statusLine, bar,
       picker, pickerTitle, pickerClose, pickerTitles, pickerList,
       asToggle, asBar, asModeBtn, asDivider, asSlower, asPlay, asLabel, asFaster,
@@ -750,7 +749,6 @@
     next: 'M9 18 L15 12 L9 6',
     close:'M18 6 L6 18 M6 6 L18 18',
     // The app logo's diamond over a baseline — "home" (PLAN7 §2.11-C).
-    home: 'M12 3.5 L18.5 10 L12 16.5 L5.5 10 Z M5 20.5 L19 20.5',
     // Headphones — "Listen" (§2.14). Rendered only when NovelVoice is present.
     listen: 'M4 13 a8 8 0 0 1 16 0 M4 13 v4 a1.6 1.6 0 0 0 3.2 0 v-4 M20 13 v4 a1.6 1.6 0 0 1 -3.2 0 v-4',
     // Browser full screen, and the way back out of it.
@@ -3907,14 +3905,6 @@
     });
 
     on(dom.back, 'click', function () { api.close(); });
-    // Home (§2.11-C): full teardown — final progress flush included — then
-    // hand the screen choice to the catalogue. Guarded; with Catalogue absent
-    // (test pages, stripped builds) fall back the same way navigateAway does.
-    on(dom.homeBtn, 'click', function () {
-      api.close({ navigate: false });
-      if (window.Catalogue && typeof window.Catalogue.goHome === 'function') window.Catalogue.goHome();
-      else if (typeof window.showScreen === 'function') window.showScreen('home-screen');
-    });
     on(dom.settingsBtn, 'click', function () {
       if (readerSheetVisible() && !voiceSheetVisible()) closeSheet();
       else openSheet();

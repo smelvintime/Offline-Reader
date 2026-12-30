@@ -1491,10 +1491,16 @@
     const chapter = (series.chapters || []).find(function (c) { return c.id === p.chapterId; }) ||
                     (series.chapters || [])[0];
     if (!chapter) { toast('No chapters available for ' + series.title + '.'); return; }
-    // Render the detail screen first (without showing it) so the reader's close
-    // button has somewhere coherent to return to.
+    // Back from the reader returns to the page the reader was opened from: the
+    // library when this is the Continue rail, the book's page when a forward
+    // gesture reopens the reader from there. It used to always land on the
+    // book's page, which is not where a reader resuming from home came from.
+    const from = liveScreen();
+    const backTo = from === 'series-screen' ? 'series-screen' : homeId;
+    // The book is still loaded (not shown) so the reader and the history trail
+    // know which book is open, and a forward gesture can find it again.
     await openSeries(series, { show: false });
-    await openChapter(series, chapter, { resume: p });
+    await openChapter(series, chapter, { resume: p, backTo: backTo });
   }
 
   // ── Chapter dates ───────────────────────────────────────────────────────

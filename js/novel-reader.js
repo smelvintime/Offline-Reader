@@ -517,6 +517,8 @@
   let immersiveAtEdge = false;    // pointer is in a reveal band right now
   let immersiveRaf = 0;
   let immersiveY = 0;
+  let liftRaf = 0;               // chapter-end lift animation frame
+  let liftProg = -1;              // how far the chrome is shown, 0..1 (-1 = not driven yet)
 
   function on(target, type, fn, opts) {
     target.addEventListener(type, fn, opts);
@@ -567,6 +569,12 @@
     measure.appendChild(doc);
     stage.appendChild(measure);
     viewport.appendChild(stage);
+    // Room for the chrome under the last chapter, only while the chrome is up.
+    // A sibling of the stage, not part of it, so paged mode and the progress
+    // maths (which read the stage's own padding) never see it. See liftChrome().
+    const lift = el('div', 'nv-lift');
+    lift.setAttribute('aria-hidden', 'true');
+    viewport.appendChild(lift);
     root.appendChild(viewport);
 
     // ── Tap zones (paged mode only; CSS hides them elsewhere) ─────────────
@@ -708,6 +716,7 @@
     document.body.appendChild(root);
 
     Object.assign(dom, {
+      lift: lift,
       root, viewport, stage, measure, doc,
       zones, zPrev, zMid, zNext,
       header, back, homeBtn, title, subtitle, listenBtn, fsBtn, settingsBtn,
@@ -2802,10 +2811,147 @@
   function toggleChrome(force) {
     const hide = force === undefined ? !chromeHidden() : !!force;
     dom.root.classList.toggle('nv-chrome-hidden', hide);
+    liftChrome(true);
     // One call covers both directions: arming is a no-op while the chrome is
     // already away, and a countdown the moment it is back.
     armImmersive();
     voiceNotify('chrome', { hidden: hide });
+  }
+
+  // ── Chapter-end lift ──────────────────────────────────────────────────────
+  //
+  // In the scroll modes the chapter runs to the bottom of the screen: the
+  // stage keeps only the safe area under the < | ◆ | > nav. Reserving the
+  // footer's height there all the time left a dead band under every chapter.
+  //
+  // Instead .nv-lift, an empty block after the stage, is as tall as the chrome
+  // covers while the chrome is up, and 0 while it is away. When the chrome
+  // comes up near the end, the page also scrolls by exactly the part of the
+  // nav the footer would cover, so the text looks pushed up by the footer.
+  //
+  // The footer, header and auto-scroll bar are moved by the same frame loop as
+  // the spacer and the scroll, with the same curve. Left to their own CSS
+  // transition they run on a different clock and visibly pull ahead of the
+  // text. Paged mode keeps the CSS transition: nothing scrolls there.
+
+  const LIFT_MS = 280;
+  const LIFT_GAP = 8;   // px kept between the nav and the auto-scroll bar
+
+  function liftDriven() { return !!(dom.lift && state.mode !== 'paged'); }
+
+  // The spacer height the current chrome needs when it is shown. It is the
+  // footer's own height, so at the end of a chapter the text travels exactly
+  // as far as the footer does and the nav rests on the footer the way it
+  // rested on the screen's bottom edge. The auto-scroll bar sits higher than
+  // the footer, so with it open the spacer grows to clear the bar instead.
+  function liftTarget() {
+    if (!dom.footer || !dom.root) return 0;
+    let h = dom.footer.offsetHeight;
+    if (asBarOpen && dom.asBar && dom.asBar.offsetParent === dom.root) {
+      const padB = parseFloat(getComputedStyle(dom.stage).paddingBottom) || 0;
+      h = Math.max(h, dom.root.clientHeight - dom.asBar.offsetTop - padB + LIFT_GAP);
+    }
+    return Math.max(0, Math.round(h));
+  }
+
+  function liftEase(k) { return 1 - Math.pow(1 - k, 3); }
+
+  // Place the chrome at `p` (0 hidden, 1 shown) without its CSS transition.
+  function placeChrome(p) {
+    const q = 1 - p;
+    if (dom.header) {
+      dom.header.style.transition = 'none';
+      dom.header.style.transform = 'translate3d(0,' + (-q * dom.header.offsetHeight) + 'px,0)';
+      dom.header.style.opacity = String(p);
+    }
+    if (dom.footer) {
+      dom.footer.style.transition = 'none';
+      dom.footer.style.transform = 'translate3d(0,' + (q * dom.footer.offsetHeight) + 'px,0)';
+      dom.footer.style.opacity = String(p);
+    }
+    if (dom.asBar && asBarOpen) {
+      dom.asBar.style.transition = 'none';
+      dom.asBar.style.transform = 'translateX(-50%) translateY(' + (q * 100) + 'px)';
+      dom.asBar.style.opacity = String(p);
+    }
+  }
+
+  // Hand the chrome back to the stylesheet. The class already matches where
+  // the loop left it, so dropping the inline values starts no transition.
+  function releaseChrome() {
+    [dom.header, dom.footer, dom.asBar].forEach(function (n) {
+      if (!n) return;
+      n.style.transform = '';
+      n.style.opacity = '';
+      n.style.transition = '';
+    });
+  }
+
+  // Bring the spacer (and, when animating, the chrome) to match the current
+  // chrome state. `animate` false snaps, for layout passes and mode changes.
+  function liftChrome(animate) {
+    if (!dom.lift) return;
+    if (liftRaf) { cancelAnimationFrame(liftRaf); liftRaf = 0; }
+    const shown = !chromeHidden();
+    const p1 = shown ? 1 : 0;
+
+    if (!liftDriven()) {
+      dom.lift.style.height = '0px';
+      releaseChrome();
+      liftProg = p1;
+      return;
+    }
+
+    const v = dom.viewport;
+    const to = shown ? liftTarget() : 0;
+    const from = dom.lift.offsetHeight;
+    const p0 = liftProg < 0 ? p1 : liftProg;
+    let reduce = false;
+    try { reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* old engines */ }
+
+    // Opening near the end: scroll by the part of the nav the chrome would
+    // cover. `dist` is how far the content's end (spacer excluded) is below
+    // the screen's bottom edge.
+    const dist = v.scrollHeight - v.scrollTop - v.clientHeight - from;
+    const need = animate && to > from ? Math.max(0, Math.min(to - from, to - dist)) : 0;
+
+    if (!animate || reduce || (from === to && p0 === p1)) {
+      dom.lift.style.height = to + 'px';
+      if (need) v.scrollTop += need;
+      liftProg = p1;
+      releaseChrome();
+      return;
+    }
+
+    // Scroll is applied as deltas, so a finger or the auto-scroll loop writing
+    // scrollTop at the same time is added to, not overwritten.
+    const D = LIFT_MS * Math.max(Math.abs(p1 - p0), from === to ? 0 : 1);
+    const t0 = performance.now();
+    let applied = 0;
+
+    const step = function (t) {
+      liftRaf = 0;
+      if (!state.open || !liftDriven()) { liftChrome(false); return; }
+      const k = D > 0 ? Math.min(1, (t - t0) / D) : 1;
+      const e = liftEase(k);
+      liftProg = p0 + (p1 - p0) * e;
+      placeChrome(liftProg);
+      dom.lift.style.height = (from + (to - from) * e) + 'px';
+      // Shrinking: the engine clamps scrollTop to the smaller range a frame
+      // late, which shows as the text lagging the footer. Clamp it now.
+      if (to < from) {
+        const max = v.scrollHeight - v.clientHeight;
+        if (v.scrollTop > max) v.scrollTop = max;
+      }
+      if (need) {
+        const want = Math.round(need * e);
+        if (want !== applied) { v.scrollTop += want - applied; applied = want; }
+      }
+      if (k < 1) liftRaf = requestAnimationFrame(step);
+      else { liftProg = p1; releaseChrome(); }
+    };
+    placeChrome(p0);
+    liftRaf = requestAnimationFrame(step);
   }
 
   // ── Immersive chrome on a desktop ────────────────────────────────────────
@@ -2942,6 +3088,7 @@
   function settleLayout(anchor, write) {
     if (!state.open) return;
     stagePadCache = -1;   // font size, mode, viewport: the padding may have moved
+    liftChrome(false);    // the chrome's height may have moved with them
     restoreAnchor(anchor);
     updateChrome();
     if (write !== false) scheduleProgress();
@@ -3487,8 +3634,10 @@
   function syncAutoscrollUI() {
     if (!dom.asBar) return;
     const timed = asTimed();
+    const wasOpen = dom.root.classList.contains('nv-as-open');
     dom.root.classList.toggle('nv-as-open', asBarOpen);
     dom.asToggle.setAttribute('aria-pressed', String(asBarOpen));
+    if (wasOpen !== asBarOpen) liftChrome(true);
     dom.asBar.classList.toggle('nv-as-paged', state.mode === 'paged');
     dom.asBar.classList.toggle('nv-as-jump', asScrollMode === 'jump');
     dom.asBar.classList.toggle('nv-as-voice', !!(window.NovelVoice && window.NovelVoice.isActive && window.NovelVoice.isActive()));

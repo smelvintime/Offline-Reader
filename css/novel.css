@@ -1374,9 +1374,12 @@ body #novel-screen:not([data-sheet-owner='reader']) > .nv-sheet {
   .nv-as-bar { transition: none; }
 }
 
-/* With the auto-scroll bar open, the scroll modes get room under the last
-   line so the chapter-end < | ◆ | > can be scrolled clear of the bar (and of
-   the footer under it), on a phone as much as on a desktop. */
-#novel-screen.nv-as-open:not([data-mode='paged']) .nv-stage {
-  padding-bottom: calc(var(--nv-pad-bottom) + 4.75rem);
+/* The scroll modes run the chapter to the bottom of the screen: only the safe
+   area is kept under the chapter-end < | ◆ | >. Room for the footer (and the
+   auto-scroll bar) comes from .nv-lift, which js/novel-reader.js grows only
+   while the chrome is up, in step with the chrome sliding in. */
+#novel-screen:not([data-mode='paged']) .nv-stage {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
 }
+.nv-lift { height: 0; pointer-events: none; }
+#novel-screen[data-mode='paged'] .nv-lift { display: none; }

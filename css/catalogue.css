@@ -154,10 +154,8 @@
 
 /* ── Crown band ───────────────────────────────────────────────────────────── */
 
-/* Five diamonds at the centre, a tapered gold stroke either side fading out
-   toward the edge (catalogue.js buildCrown draws them). The two halves are
-   equal flex boxes so the diamonds stay centred; settings sits at the outer
-   end of the right half. */
+/* The app's mark on the left, settings on the right (catalogue.js
+   buildCrown). No ornament between them on the home page. */
 .cat-crown {
   display: flex;
   align-items: center;
@@ -174,20 +172,11 @@
   align-items: center;
   gap: 0.5rem;
 }
-.cat-crown-stroke { flex: 1 1 auto; min-width: 0; display: block; }
-.cat-crown-stroke--mirror { transform: scaleX(-1); }
+.cat-crown-side--right { justify-content: flex-end; }
 /* The gear closes the right half; its icon lines up with the page gutter. */
 .cat-crown-side--right .home-settings-btn { margin-right: -8px; }
-.cat-crown-orn { flex: 0 0 auto; }
-/* Phones drop the two outer dots so the strokes run longer and slimmer. */
-.cat-crown-orn--compact { display: none; }
-@media (max-width: 47.99rem) {
-  .cat-crown-orn--wide { display: none; }
-  .cat-crown-orn--compact { display: block; }
-}
 .cat-crown-logo {
-  /* Mirrors the gear button exactly (40px box, 8px pulled into the gutter),
-     so the left and right strokes come out the same length. */
+  /* Mirrors the gear button exactly (40px box, 8px pulled into the gutter). */
   flex: 0 0 auto;
   display: flex;
   align-items: center;
